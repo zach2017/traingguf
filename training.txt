@@ -1,0 +1,16 @@
+# label<TAB>sentence
+positive	I love this product, it works great
+positive	The service was fast and friendly
+positive	Best purchase I have made all year
+positive	Really happy with the quality
+positive	Setup was easy and it runs perfectly
+negative	This broke after two days
+negative	Terrible support, nobody answered my email
+negative	I want a refund, it does not work
+negative	The quality is awful and it feels cheap
+negative	Very slow and full of problems
+question	How do I reset my password?
+question	What time does the store open?
+question	Where can I download the manual?
+question	Does this come in other colors?
+question	Can you tell me how long shipping takes?
