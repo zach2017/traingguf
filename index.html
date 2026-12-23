@@ -1,0 +1,2001 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teach a tiny model and run it on your own computer</title>
+<meta name="description" content="A beginner tutorial: train two tiny AI models from text files, see the math, label and tune your examples, and run everything on your own computer.">
+<script>
+  // Pick light or dark before the page is drawn.
+  (function () {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('ttm-theme')); } catch (e) {}
+    var dark = saved ? saved === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+<!-- Typeface, styling and the GitHub icon load from the internet. Without a connection the page still works, with plainer looks. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/latin-400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/latin-700.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style>
+  /* Colors. Cool hues only, checked for contrast and for red-green color blindness in both modes. */
+  :root {
+    color-scheme: light;
+    --page: #f4f7fb; --panel: #ffffff; --inset: #eaf1f9; --ink: #0e1b2e; --soft: #44546a;
+    --line: #cfdae8; --control: #6b82a3; --accent: #1757ac; --accent-strong: #0f4a96; --on-accent: #ffffff;
+    --tint: #dcebfd; --chart: #257de0; --track: #cce3fd; --aqua: #00b894; --focus: #6a4ce2;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b1524; --panel: #142238; --inset: #1b2d47; --ink: #e8eef6; --soft: #a9b9cd;
+    --line: #2c3f5a; --control: #5b7396; --accent: #84b9f3; --accent-strong: #9dc8f7; --on-accent: #0b1524;
+    --tint: #173258; --chart: #338ced; --track: #0e3d7e; --aqua: #00a888; --focus: #9887ef;
+  }
+  html { scroll-padding: 6rem 0; }  /* keeps focused items clear of the top and bottom bars */
+  code { overflow-wrap: anywhere; }  /* long file names may break on a small phone */
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(5 12 24 / 0.62); }
+  dialog[open] { display: flex; flex-direction: column; }
+  :root[data-theme="dark"] .github-mark { filter: invert(1); }
+
+  /* The certificate keeps its own light colors, so it prints the same in both modes. */
+  .cert { container-type: inline-size; aspect-ratio: 297 / 210; background: #ffffff; color: #0e1b2e; border: 0.9cqw solid #0f4a96; outline: 0.25cqw solid #84b9f3; outline-offset: -2.2cqw; text-align: center; display: flex; }
+  .cert-inner { margin: auto; padding: 5cqw 7cqw; width: 100%; }
+  .cert-title { font-size: 5.2cqw; font-weight: 700; line-height: 1.15; color: #0f4a96; }
+  .cert-small { font-size: 2.1cqw; margin-top: 2.2cqw; color: #44546a; }
+  .cert-name { font-size: 6cqw; font-weight: 700; line-height: 1.2; margin-top: 1cqw; padding-bottom: 1cqw; border-bottom: 0.25cqw solid #0e1b2e; overflow-wrap: anywhere; }
+  .cert-body { font-size: 2.3cqw; line-height: 1.5; margin-top: 2.2cqw; }
+  .cert-row { display: flex; justify-content: space-between; gap: 2cqw; font-size: 2cqw; margin-top: 3.4cqw; text-align: left; }
+  .cert-row span:last-child { text-align: right; }
+  .cert-note { font-size: 1.5cqw; margin-top: 2.4cqw; color: #44546a; }
+  #print-root { display: none; }
+  @media print {
+    #pager, #top { display: none !important; }
+    body.print-cert { background: #ffffff; }
+    body.print-cert > *:not(#print-root) { display: none !important; }
+    body.print-cert #print-root { display: block; }
+    #print-root .cert { width: min(100%, 265mm); margin: 0 auto; break-inside: avoid; }
+  }
+</style>
+<style type="text/tailwindcss">
+  @theme inline {
+    --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --color-page: var(--page);
+    --color-panel: var(--panel);
+    --color-inset: var(--inset);
+    --color-ink: var(--ink);
+    --color-soft: var(--soft);
+    --color-line: var(--line);
+    --color-control: var(--control);
+    --color-accent: var(--accent);
+    --color-accent-strong: var(--accent-strong);
+    --color-on-accent: var(--on-accent);
+    --color-tint: var(--tint);
+    --color-chart: var(--chart);
+    --color-track: var(--track);
+    --color-aqua: var(--aqua);
+  }
+  @layer base {
+    body { @apply bg-page font-sans text-[1.0625rem] leading-7 text-ink antialiased; }
+    code, kbd, pre { @apply font-mono; }
+  }
+  @layer components {
+    .btn { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-control bg-panel px-4 py-2 text-base font-bold leading-5 text-ink; }
+    .btn:hover { @apply bg-inset; }
+    .btn-primary { @apply border-accent bg-accent text-on-accent; }
+    .btn-primary:hover { @apply border-accent-strong bg-accent-strong; }
+    .btn[aria-pressed="true"] { @apply border-accent bg-tint; box-shadow: inset 0 0 0 2px var(--accent); }
+    .term { @apply cursor-pointer font-bold text-accent underline decoration-dotted decoration-2 underline-offset-4; }
+    .more { @apply mt-4 flex min-h-11 w-full cursor-pointer items-center rounded-lg border border-dashed border-control px-4 py-2 text-left font-bold text-accent; }
+    .more:hover { @apply bg-inset; }
+    .chapter h2 { @apply mt-2 text-3xl font-bold leading-tight tracking-tight outline-none; }
+    .chapter h3 { @apply mt-8 text-xl font-bold leading-snug; }
+    .chapter p { @apply mt-4; }
+    .chapter ul { @apply mt-4 list-disc space-y-2 pl-6; }
+    .chapter ol { @apply mt-4 list-decimal space-y-2 pl-6; }
+    .chapter a, .pop-body a { @apply font-bold text-accent underline underline-offset-4; }
+    .chapter .num { @apply mt-0 text-6xl font-bold leading-none text-accent; }
+    .chapter .lead { @apply mt-3 text-xl leading-8 text-soft; }
+    .remember { @apply mt-8 border-l-4 border-aqua bg-inset px-4 py-3; }
+    .try { @apply mt-6 rounded-xl border border-line bg-panel p-4; }
+    .chapter .try > h3 { @apply mt-0 text-lg; }
+    .field { @apply min-h-11 w-full rounded-lg border border-control bg-panel px-3 py-2 text-ink; }
+    .cmd { @apply mt-3 overflow-x-auto rounded-lg border border-line bg-inset p-3 text-sm leading-6; }
+    .chip { @apply min-h-9 cursor-pointer rounded-full border border-control bg-panel px-3 py-1 text-left text-sm; }
+    .chip:hover { @apply bg-inset; }
+    .votes { @apply mt-3 w-full border-collapse tabular-nums; }
+    .votes th, .votes td { @apply border-b border-line px-2 py-2 text-right; }
+    .votes thead th { @apply text-sm text-soft; }
+    .votes th:first-child { @apply text-left; }
+    .votes tfoot th, .votes tfoot td { @apply border-b-0 border-t-2 border-control font-bold; }
+    .pop-body p { @apply mt-3; }
+    .pop-body > :first-child, .pop-body [data-step] > :first-child, .pop-body li > :first-child { @apply mt-0; }
+    .pop-body ul { @apply mt-3 list-disc space-y-2 pl-6; }
+    .pop-body ol { @apply mt-3 list-decimal space-y-2 pl-6; }
+    .sample { @apply mt-3 rounded-lg border bg-panel px-3 py-2 text-sm; }
+    .sample-good { @apply border-2 border-accent; }
+    .sample-weak { @apply border-dashed border-control; }
+  }
+</style>
+</head>
+<body>
+<noscript><p style="padding:1rem">This tutorial needs JavaScript for its chapters, demos and quiz. Please turn it on and reload the page.</p></noscript>
+
+<!-- ============================ Welcome ============================ -->
+<main id="welcome" class="mx-auto flex min-h-screen max-w-xl flex-col px-5 pb-10 pt-4">
+  <div class="flex justify-end">
+    <a class="btn px-3" href="https://github.com/zactonicsai/traingguf" >
+    <img class="github-mark" src="https://cdn.jsdelivr.net/npm/@primer/octicons@19/build/svg/mark-github-16.svg" alt="" width="18" height="18" onerror="this.remove()">
+     </a>
+  </div>
+  <h1 class="mt-8 text-4xl font-bold leading-tight tracking-tight">Teach a tiny model. Run it on your own computer.</h1>
+  <p class="mt-4 text-xl leading-8 text-soft">See how a small AI model learns from examples, how to label those examples well, and how to run the result on your own machine. No experience needed.</p>
+
+  <div id="welcome-figure" class="mt-6 rounded-xl border border-line bg-panel p-4" aria-label="What you will build"></div>
+
+  <h2 class="mt-8 text-lg font-bold">What is inside</h2>
+  <ul class="mt-2 list-disc space-y-1 pl-6">
+    <li>Teach a model to sort sentences into positive, negative and question</li>
+    <li>Teach a model to write small programs from your example functions</li>
+    <li>The math behind it, one small step at a time</li>
+    <li>How to label, test and tune your own examples</li>
+    <li>Running it locally, then a quiz and a certificate at 75%</li>
+  </ul>
+  <p class="mt-3 text-soft">About 30 minutes. It reads well on a phone.</p>
+
+  <h2 class="mt-8 text-lg font-bold">Choose your look</h2>
+  <div data-widget="theme" class="mt-2"></div>
+
+  <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+    <button id="tour-btn" type="button" class="btn flex-1">Take the 1-minute tour</button>
+    <button id="start-btn" type="button" class="btn btn-primary flex-1">Start the tutorial</button>
+  </div>
+</main>
+
+<!-- ============================ Tutorial ============================ -->
+<div id="app" hidden>
+  <header id="top" class="sticky top-0 z-20 border-b border-line bg-panel">
+    <div class="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2">
+      <button type="button" class="btn px-3" data-pop="contents">Contents</button>
+      <h1 class="sr-only sm:not-sr-only sm:ml-1 sm:min-w-0 sm:flex-1 sm:truncate sm:font-bold">Tiny models tutorial</h1>
+      <span class="flex-1 sm:hidden"></span>
+      <a class="btn px-3" href="https://github.com/zactonicsai/traingguf" data-github>
+        <img class="github-mark" src="https://cdn.jsdelivr.net/npm/@primer/octicons@19/build/svg/mark-github-16.svg" alt="" width="18" height="18" onerror="this.remove()">
+        <span>GitHub</span>
+      </a>
+      <button id="theme-toggle" type="button" class="btn px-3"></button>
+    </div>
+    <div class="mx-auto max-w-2xl px-4 pb-2">
+      <div class="flex items-center gap-3 text-sm text-soft">
+        <span id="where" class="shrink-0"></span>
+        <span class="block h-2 flex-1 rounded-full bg-track" role="progressbar" aria-label="Progress through the tutorial" aria-valuemin="1" id="progress">
+          <span id="progress-fill" class="block h-2 rounded-full bg-chart"></span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto max-w-2xl px-4 pb-36 pt-8">
+
+    <!-- 1 -->
+    <section class="chapter" data-title="What you will build" hidden>
+      <p class="num" aria-hidden="true">1</p>
+      <h2 tabindex="-1">What you will build</h2>
+      <p class="lead">Two tiny AI models, made from plain text files, running on your own computer.</p>
+
+      <p>A <button type="button" class="term" data-pop="model">model</button> is a file full of numbers. <button type="button" class="term" data-pop="training">Training</button> is how those numbers get set. The computer studies examples you give it and adjusts the numbers until its answers match yours.</p>
+      <p>In this tutorial you train two of them.</p>
+
+      <div class="try">
+        <h3>The sentence labeler</h3>
+        <p class="mt-2">You type a sentence. It answers with one word: positive, negative or question.</p>
+        <h3 class="mt-5">The code writer</h3>
+        <p class="mt-2">You type a request, such as "ask for a name and say hello". It answers with a complete small program in the <button type="button" class="term" data-pop="go">Go</button> language.</p>
+      </div>
+
+      <p>Each one is saved as a <button type="button" class="term" data-pop="gguf">GGUF</button> file. That is a common file type for models, so tools such as <button type="button" class="term" data-pop="ollama">Ollama</button> and <button type="button" class="term" data-pop="llamacpp">llama.cpp</button> can run them on your machine.</p>
+
+      <h3>Small on purpose</h3>
+      <p>These models do not understand language the way a person does. They match words. For big jobs that is a weakness. For learning it is a strength: you can see every step, and you can say exactly what the model will answer and why.</p>
+      <button type="button" class="more" data-pop="small">More: how small is small?</button>
+
+      <p class="remember"><strong>Remember:</strong> a model is numbers learned from examples. Better examples make a better model.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="chapter" data-title="Start with sentences" hidden>
+      <p class="num" aria-hidden="true">2</p>
+      <h2 tabindex="-1">Start with sentences</h2>
+      <p class="lead">Teach a model three labels: positive, negative and question.</p>
+
+      <p>The <button type="button" class="term" data-pop="training-data">training data</button> is one plain text file called <code>training.txt</code>. Every line is one example: a <button type="button" class="term" data-pop="label">label</button>, then a <button type="button" class="term" data-pop="tab">Tab</button>, then a sentence.</p>
+      <pre class="cmd" style="tab-size:12">positive	I love this product, it works great
+negative	This broke after two days
+question	How do I reset my password?</pre>
+      <p>The sample file has 15 lines like these, five for each label. That is everything the model will ever know.</p>
+
+      <div class="try">
+        <h3>Try it</h3>
+        <p class="mt-2 text-soft">This page has just trained the same kind of model on those 15 sentences, inside your browser. Type a sentence.</p>
+        <label class="mt-3 block font-bold" for="say-a">Your sentence</label>
+        <input id="say-a" class="field mt-1" autocomplete="off" data-say>
+        <div class="mt-2 flex flex-wrap gap-2" data-say-chips></div>
+        <div id="say-result" class="mt-4" aria-live="polite"></div>
+      </div>
+
+      <h3>Do it for real</h3>
+      <p>These three commands do the same thing on your computer. You type them in a <button type="button" class="term" data-pop="terminal">terminal</button>. <a href="#9">Chapter 9</a> goes through it step by step.</p>
+      <div data-widget="os" class="mt-3"></div>
+      <div data-os="unix"><pre class="cmd">bash setup.sh
+bash run.sh train
+bash run.sh predict "It broke, I want a refund"</pre></div>
+      <div data-os="win"><pre class="cmd">.\setup.bat
+.\run.bat train
+.\run.bat predict "It broke, I want a refund"</pre></div>
+      <p>The first command checks that Go is installed and builds the program. The second trains the model and writes <code>model.gguf</code>. The third asks the model about one sentence.</p>
+      <button type="button" class="more" data-pop="why15">More: why only 15 sentences?</button>
+
+      <p class="remember"><strong>Remember:</strong> the model only knows the words in your training file. A sentence with none of those words gets the answer <button type="button" class="term" data-pop="unknown">unknown</button>.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="chapter" data-title="How it works: words vote" hidden>
+      <p class="num" aria-hidden="true">3</p>
+      <h2 tabindex="-1">How it works: words vote</h2>
+      <p class="lead">The whole method is adding numbers and picking the biggest.</p>
+
+      <ol>
+        <li>The sentence is cut into words. Capital letters become small letters.</li>
+        <li>Every word the model knows has <button type="button" class="term" data-pop="points">points</button> for each label. Plus points mean "this word makes that label more likely". Minus points mean "less likely".</li>
+        <li>The points are added up, one label at a time.</li>
+        <li>The label with the biggest total wins.</li>
+      </ol>
+
+      <div class="try">
+        <h3>See the votes</h3>
+        <label class="mt-3 block font-bold" for="say-b">Your sentence</label>
+        <input id="say-b" class="field mt-1" autocomplete="off" data-say>
+        <div class="mt-2 flex flex-wrap gap-2" data-say-chips></div>
+        <div id="vote-result" class="mt-2" aria-live="polite"></div>
+      </div>
+
+      <button type="button" class="more" data-pop="percent">More: how the totals become percentages</button>
+      <button type="button" class="more" data-pop="negative-points">More: why can points be negative?</button>
+
+      <p class="remember"><strong>Remember:</strong> add up the points. The biggest total wins. That is the whole trick.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="chapter" data-title="How it learns: practice rounds" hidden>
+      <p class="num" aria-hidden="true">4</p>
+      <h2 tabindex="-1">How it learns: practice rounds</h2>
+      <p class="lead">Nobody types the points in. The model finds them by guessing and being corrected.</p>
+
+      <p>At the start every word has 0 points for every label, so the first guess is a tie. Then the model practices:</p>
+      <ol>
+        <li>Read one training sentence and guess its label.</li>
+        <li>Compare the guess with the right label.</li>
+        <li>Nudge the points: a little up for the right label, a little down for the others. A big mistake gets a big nudge. A small mistake gets a small one.</li>
+        <li>Do this for every sentence. That is one <button type="button" class="term" data-pop="round">round</button>.</li>
+      </ol>
+
+      <div class="try">
+        <h3>Watch it learn</h3>
+        <p class="mt-2 text-soft">A tiny training file with four sentences and two labels.</p>
+        <pre class="cmd" style="tab-size:12">positive	great movie
+negative	awful movie
+positive	great fun
+negative	awful mess</pre>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button id="toy-1" type="button" class="btn btn-primary">Practice 1 round</button>
+          <button id="toy-10" type="button" class="btn">Practice 10 rounds</button>
+          <button id="toy-reset" type="button" class="btn">Start over</button>
+        </div>
+        <div id="toy-result" class="mt-4" aria-live="polite"></div>
+      </div>
+
+      <p>Things to look for:</p>
+      <ul>
+        <li>After one round, "great" already leans positive and "awful" leans negative.</li>
+        <li>"movie" stays near 0. It is in one positive and one negative sentence, so it does not help decide.</li>
+        <li>Each round makes the model a little surer, and the changes get smaller.</li>
+      </ul>
+
+      <button type="button" class="more" data-pop="nudge">More: the nudge rule, with numbers</button>
+      <button type="button" class="more" data-pop="rounds">More: how many rounds are enough?</button>
+
+      <p class="remember"><strong>Remember:</strong> learning is many small corrections. The programs in this project do 200 rounds.</p>
+    </section>
+
+    <!-- 5 -->
+    <section class="chapter" data-title="From sentences to code" hidden>
+      <p class="num" aria-hidden="true">5</p>
+      <h2 tabindex="-1">From sentences to code</h2>
+      <p class="lead">The same word-voting idea. The answers are now functions instead of three labels.</p>
+
+      <p>The second model lives in the <code>code-training</code> folder. Its training data is a file of small <button type="button" class="term" data-pop="function">functions</button> written in Go. Each one does a simple job at the keyboard and screen: it prints something, or it asks the user for something.</p>
+      <p>Above each function are comment lines that start with <code>// label:</code>. Each one is a request that should produce this function.</p>
+      <pre id="sample-function" class="cmd" style="tab-size:4"></pre>
+      <ul>
+        <li>The <code>// label:</code> lines are the requests. This function has five.</li>
+        <li>The <code>// input:</code> and <code>// output:</code> lines are a test. The next chapter explains them.</li>
+        <li>The rest is the function itself.</li>
+      </ul>
+      <p>When you type a request, its words vote, exactly as in chapter 3. The winning function is placed into a small ready-made program, the <button type="button" class="term" data-pop="main">base main</button>, together with any <button type="button" class="term" data-pop="helper">helper</button> code it needs.</p>
+
+      <div class="try">
+        <h3>Try it</h3>
+        <p class="mt-2 text-soft">This page trained the code model on the 12 sample functions. Describe a program.</p>
+        <label class="mt-3 block font-bold" for="ask-code">Your request</label>
+        <input id="ask-code" class="field mt-1" autocomplete="off">
+        <div id="ask-chips" class="mt-2 flex flex-wrap gap-2"></div>
+        <div id="code-result" class="mt-4" aria-live="polite"></div>
+      </div>
+
+      <button type="button" class="more" data-pop="noparams">More: why do the functions have empty brackets?</button>
+      <button type="button" class="more" data-pop="notnew">More: can it write code it was never shown?</button>
+
+      <p class="remember"><strong>Remember:</strong> in the code trainer, a label is a request and the function is the answer.</p>
+    </section>
+
+    <!-- 6 -->
+    <section class="chapter" data-title="Checked before trusted" hidden>
+      <p class="num" aria-hidden="true">6</p>
+      <h2 tabindex="-1">Checked before trusted</h2>
+      <p class="lead">Every program the model can hand out is run once during training. If one fails, training stops.</p>
+
+      <p>Look again at three of the comment lines above the adding function:</p>
+      <pre class="cmd">// input: 3
+// input: 4
+// output: 3 + 4 = 7</pre>
+      <p>Training builds the complete program for this function and <button type="button" class="term" data-pop="compile">compiles</button> it. Then it runs the program, types 3 and 4 as if a person were at the keyboard, and looks for <code>3 + 4 = 7</code> in what the program prints.</p>
+      <p>Training stops, and no model is saved, when a program:</p>
+      <ul>
+        <li>does not compile, for example because of a typing mistake in the code</li>
+        <li>crashes, or never finishes</li>
+        <li>does not print the expected output</li>
+      </ul>
+      <p>So when the model answers a request, the program it gives you has already worked once, on the computer that trained it.</p>
+      <button type="button" class="more" data-pop="failcheck">More: what does a failed check look like?</button>
+
+      <h3>What this model cannot do</h3>
+      <ul>
+        <li>Write a function nobody gave it.</li>
+        <li>Use details from your request. "Count to 20" still gives the function that counts to ten.</li>
+        <li>Understand meaning or word order. It only matches words.</li>
+      </ul>
+
+      <p class="remember"><strong>Remember:</strong> a test turns "it looks right" into "it ran and gave the right answer".</p>
+    </section>
+
+    <!-- 7 -->
+    <section class="chapter" data-title="Label like a pro" hidden>
+      <p class="num" aria-hidden="true">7</p>
+      <h2 tabindex="-1">Label like a pro</h2>
+      <p class="lead">The model counts words, so the words in your labels decide everything.</p>
+
+      <h3>Write labels the way people ask</h3>
+      <p>Say what the person wants to see happen. Leave out how the code does it.</p>
+      <p class="sample sample-good"><strong>Good:</strong> <code>ask for a name and say hello</code></p>
+      <p class="sample sample-weak"><strong>Weak:</strong> <code>greetByName function with bufio reader</code><br>It names the code, not the wish.</p>
+
+      <h3>Say it several ways</h3>
+      <p>Give each function four to six labels. Change the action word (print, show, display), the thing, and the word forms. The model matches exact words only, so "number" and "numbers" are two different words to it.</p>
+      <p class="sample sample-good"><strong>Good:</strong><br><code>ask for a word and print it backwards</code><br><code>reverse the text the user types</code><br><code>spell a word backwards</code></p>
+
+      <h3>Put the telling word in most labels</h3>
+      <p>Every function needs words its neighbors do not have, such as "sum", "even" or "celsius".</p>
+      <p class="sample sample-weak"><strong>Weak:</strong> <code>ask for a number and print the result</code><br>This could be several different functions.</p>
+
+      <h3>One label, one function</h3>
+      <p>Training refuses the same label on two functions. Labels that are almost the same are allowed, but they pull against each other.</p>
+
+      <h3>Short labels, even counts</h3>
+      <p>Three to ten words is enough. Give the functions a similar number of labels. A function with twelve labels outvotes one with three on every word they share.</p>
+
+      <h3>Nothing private</h3>
+      <p>The words of your labels and all of your code are stored inside the model file as readable text. Anyone who has the file can read them.</p>
+
+      <div class="try">
+        <h3>Which label is better?</h3>
+        <p class="mt-2 text-soft">Tap the stronger label in each pair.</p>
+        <div id="pairs" class="mt-3 space-y-5"></div>
+      </div>
+
+      <p>To edit labels with live checks, open the <a href="code-training/snippets.html">function snippets page</a> that comes with the project.</p>
+      <p class="remember"><strong>Remember:</strong> good labels give each function words of its own.</p>
+    </section>
+
+    <!-- 8 -->
+    <section class="chapter" data-title="Tune it: test, fix, repeat" hidden>
+      <p class="num" aria-hidden="true">8</p>
+      <h2 tabindex="-1">Tune it: test, fix, repeat</h2>
+      <p class="lead">You improve a model the same way every time: test it, read the misses, fix the examples, train again.</p>
+
+      <p>Keep a <button type="button" class="term" data-pop="test-list">test list</button>: requests, each with the answer it should get. The model never trains on this list. In this project the lists are <code>test.txt</code> for sentences and <code>requests.txt</code> for code.</p>
+      <ol>
+        <li>Run the test.</li>
+        <li>Read the ones it got wrong.</li>
+        <li>Add a label that says the same thing in different words.</li>
+        <li>Train again and compare the score.</li>
+      </ol>
+
+      <div class="try">
+        <h3>Tuning lab</h3>
+        <p class="mt-2 text-soft">Eight test requests for the code model. Three fail. Fix them by adding labels.</p>
+        <div id="lab-tests" class="mt-3" aria-live="polite"></div>
+        <form id="lab-form" class="mt-4 border-t border-line pt-4">
+          <label class="block font-bold" for="lab-fn">Add a label to this function</label>
+          <select id="lab-fn" class="field mt-1"></select>
+          <label class="mt-3 block font-bold" for="lab-text">The new label</label>
+          <input id="lab-text" class="field mt-1" autocomplete="off" placeholder="say it in your own words">
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button class="btn btn-primary">Add the label and train again</button>
+            <button id="lab-reset" type="button" class="btn">Start over</button>
+            <button type="button" class="btn" data-pop="hints">Give me a hint</button>
+          </div>
+        </form>
+        <p id="lab-note" class="mt-3" aria-live="polite"></p>
+        <div id="lab-added" class="mt-2"></div>
+      </div>
+
+      <p>If a fix breaks a different test, the new label shares a word with another function. Reword it and try again. That is why you rerun the whole list every time.</p>
+      <button type="button" class="more" data-pop="answerkey">More: why not just copy the test request?</button>
+      <button type="button" class="more" data-pop="passmark">More: what score is good enough?</button>
+
+      <p class="remember"><strong>Remember:</strong> never train on your test list. A score only means something on examples the model has not seen.</p>
+    </section>
+
+    <!-- 9 -->
+    <section class="chapter" data-title="Run it on your own computer" hidden>
+      <p class="num" aria-hidden="true">9</p>
+      <h2 tabindex="-1">Run it on your own computer</h2>
+      <p class="lead">Everything here runs on an ordinary laptop. No graphics card, no account, no fee.</p>
+
+      <div data-widget="os" class="mt-4"></div>
+      <p data-os="win" class="text-soft">The Windows scripts have not been tested on a real Windows computer yet. If one fails, the Mac and Linux steps show what it is meant to do.</p>
+
+      <h3>1. Get the files</h3>
+      <p>Download the project and unzip it, or copy it from its <button type="button" class="term" data-pop="repo">GitHub repo</button>. Then open a <button type="button" class="term" data-pop="terminal">terminal</button> in the project folder.</p>
+
+      <h3>2. The sentence model</h3>
+      <div data-os="unix"><pre class="cmd">bash setup.sh
+bash run.sh train
+bash run.sh predict "It broke, I want a refund"
+bash run.sh score</pre></div>
+      <div data-os="win"><pre class="cmd">.\setup.bat
+.\run.bat train
+.\run.bat predict "It broke, I want a refund"
+.\run.bat score</pre></div>
+      <p>Setup checks for Go and offers to install it. The last command tests the model on sentences it was not trained on.</p>
+
+      <h3>3. The code model</h3>
+      <div data-os="unix"><pre class="cmd">cd code-training
+bash setup.sh
+bash train.sh
+bash run.sh "ask for a name and say hello"</pre></div>
+      <div data-os="win"><pre class="cmd">cd code-training
+.\setup.bat
+.\train.bat
+.\run.bat "ask for a name and say hello"</pre></div>
+      <p>The last command writes the program, saves it as <code>generated/main.go</code>, and runs it so you can try it.</p>
+
+      <h3>4. Optional: load it into Ollama</h3>
+      <p>Install <button type="button" class="term" data-pop="ollama">Ollama</button>, open it, then run this in the <code>code-training</code> folder:</p>
+      <div data-os="unix"><pre class="cmd">bash ollama-setup.sh
+ollama run code-writer "count to ten"</pre></div>
+      <div data-os="win"><pre class="cmd">.\ollama-setup.bat
+ollama run code-writer "count to ten"</pre></div>
+      <p>The same script in the main folder loads the sentence model as <code>sentence-labeler</code>.</p>
+
+      <h3>5. Optional: load it into llama.cpp</h3>
+      <p>Install <button type="button" class="term" data-pop="llamacpp">llama.cpp</button>. Then start a chat with the model file and type a request. In the <code>code-training</code> folder:</p>
+      <pre class="cmd">llama cli -m code-model.gguf</pre>
+      <p>For the sentence model, use <code>model.gguf</code> in the main folder. Older versions of llama.cpp call the command <code>llama-cli</code>.</p>
+      <p>The Go program, Ollama and llama.cpp all give the same answer for the same request.</p>
+
+      <button type="button" class="more" data-pop="whylocal">More: why run it locally?</button>
+      <button type="button" class="more" data-pop="speed">More: how fast is it on a plain CPU?</button>
+      <button type="button" class="more" data-pop="trouble">More: something went wrong</button>
+      <button type="button" class="more" data-pop="refs-tools">References: the tools and their guides</button>
+
+      <p class="remember"><strong>Remember:</strong> locally means on your own machine. It is private, it is free, and the same input always gives the same answer.</p>
+    </section>
+
+    <!-- 10 -->
+    <section class="chapter" data-title="How the big models learn to code" hidden>
+      <p class="num" aria-hidden="true">10</p>
+      <h2 tabindex="-1">How the big models learn to code</h2>
+      <p class="lead">Full-size models are never given the rules of a language. They get a mountain of examples, and a score.</p>
+
+      <ol>
+        <li><strong>They read a huge amount of code.</strong> One open collection holds 3.1 TB of source code in 30 programming languages.</li>
+        <li><strong>They learn to predict the next piece.</strong> Code is cut into small pieces called <button type="button" class="term" data-pop="token">tokens</button>. The model sees the start of some code and guesses the next token, again and again. One published model practiced on a trillion tokens.</li>
+        <li><strong>They learn to follow requests.</strong> The model is shown pairs: a request, and the code that answers it. Some sets of pairs are written by other models. One has 75,000 pairs.</li>
+        <li><strong>They learn from running code.</strong> A test can say whether an answer worked. The model tries, gets a score, and is adjusted toward what scored well.</li>
+        <li><strong>They are measured on problems they have not seen.</strong> Well-known tests hold 164, 974 and 2,294 problems, and every answer is judged by running it.</li>
+      </ol>
+      <button type="button" class="more" data-pop="refs-papers">Sources: the research behind each step</button>
+
+      <h3>Your tiny version</h3>
+      <div class="overflow-x-auto">
+        <table class="votes" style="font-variant-numeric:normal">
+          <thead><tr><th>Step</th><th style="text-align:left">In this project</th></tr></thead>
+          <tbody>
+            <tr><th>Request and answer pairs</th><td style="text-align:left">A label above a function</td></tr>
+            <tr><th>Learning from running code</th><td style="text-align:left">The input and output lines</td></tr>
+            <tr><th>Tests on unseen problems</th><td style="text-align:left">The test list</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The big difference: a full-size model writes new code one token at a time, and it can be wrong. Your tiny model only hands back functions that have already passed their test.</p>
+      <p>The longer version is in <a href="code-training/TUTORIAL.md">code-training/TUTORIAL.md</a>.</p>
+
+      <p class="remember"><strong>Remember:</strong> examples plus a score. Nobody writes the rules by hand.</p>
+    </section>
+
+    <!-- 11 -->
+    <section class="chapter" data-title="The repo, and building your own" hidden>
+      <p class="num" aria-hidden="true">11</p>
+      <h2 tabindex="-1">The repo, and building your own</h2>
+      <p class="lead">Everything in this tutorial is one folder of files. Here is the map, and where to go next.</p>
+
+      <div id="repo-here"></div>
+
+      <h3>Make it yours</h3>
+      <ol>
+        <li><strong>Your own labels.</strong> Replace the lines in <code>training.txt</code>, by hand or with the <a href="editor.html">training file editor</a>. Train, then score.</li>
+        <li><strong>Your own functions.</strong> Add them to <code>code-training/examples/functions.go</code>, by hand or with the <a href="code-training/snippets.html">function snippets page</a>. Train. It tells you if a function fails its test.</li>
+        <li><strong>Share it.</strong> Put the folder in a GitHub repo. Anyone can then run the same few commands.</li>
+      </ol>
+
+      <h3>Build your own from scratch</h3>
+      <p>This model is small enough to write yourself. The whole recipe:</p>
+      <ol>
+        <li>Cut each example into words.</li>
+        <li>Make a table of points, one row per word and one column per answer. Start with zeros.</li>
+        <li>For each example: add up the points, see how wrong the guess is, and nudge the points toward the right answer.</li>
+        <li>Repeat 200 times.</li>
+        <li>Save the table.</li>
+      </ol>
+      <p>In this repo that recipe is the file <code>code-training/matcher.go</code>, about 160 lines of Go.</p>
+
+      <button type="button" class="more" data-pop="refs-tools">References: the tools and their guides</button>
+      <button type="button" class="more" data-pop="refs-learn">References: learn more and build bigger</button>
+
+      <p class="remember"><strong>Remember:</strong> start small, measure, then grow.</p>
+    </section>
+
+    <!-- 12 -->
+    <section class="chapter" data-title="Quiz" hidden>
+      <p class="num" aria-hidden="true">12</p>
+      <h2 tabindex="-1">Quiz</h2>
+      <p class="lead">Twelve questions. Get nine or more right, which is 75%, to unlock your certificate.</p>
+      <div id="quiz" class="mt-6"></div>
+    </section>
+
+    <!-- 13 -->
+    <section class="chapter" data-title="Certificate" hidden>
+      <p class="num" aria-hidden="true">13</p>
+      <h2 tabindex="-1">Certificate</h2>
+      <div id="certificate"></div>
+    </section>
+
+    <footer class="mt-16 border-t border-line pt-6 text-sm text-soft">
+      <p>Part of the txt2gguf project. Colors are chosen to work for color-blind readers, and nothing on this page depends on color alone.</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button id="welcome-again" type="button" class="btn">Show the welcome page</button>
+        <button type="button" class="btn" data-pop="refs-all">All references</button>
+      </div>
+    </footer>
+  </main>
+
+  <nav id="pager" class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-panel" aria-label="Chapters">
+    <div class="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+      <button id="back-btn" type="button" class="btn">Back</button>
+      <span class="flex-1"></span>
+      <button id="next-btn" type="button" class="btn btn-primary min-w-0"><span class="truncate" id="next-text">Next</span></button>
+    </div>
+  </nav>
+</div>
+
+<!-- ============================ Pop-up ============================ -->
+<dialog id="pop" aria-labelledby="pop-title" class="mx-0 mb-0 mt-auto max-h-[88dvh] w-full max-w-none rounded-t-2xl border border-line bg-panel p-0 text-ink sm:m-auto sm:max-w-lg sm:rounded-2xl">
+  <div class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+    <h2 id="pop-title" class="text-xl font-bold leading-snug" tabindex="-1"></h2>
+    <button id="pop-close" type="button" class="btn px-3">Close</button>
+  </div>
+  <div id="pop-body" class="pop-body min-h-0 flex-1 overflow-y-auto px-5 py-4"></div>
+  <div id="pop-foot" class="flex items-center gap-3 border-t border-line px-5 py-3">
+    <button id="pop-back" type="button" class="btn">Back</button>
+    <span id="pop-count" class="flex-1 text-center text-sm text-soft"></span>
+    <button id="pop-next" type="button" class="btn btn-primary">Next</button>
+  </div>
+</dialog>
+
+<div id="print-root"></div>
+
+<!-- ============================ Pop-up texts ============================ -->
+<template id="pop-tour" data-title="A quick tour" data-done="Enter the tutorial">
+  <div data-step="What is a model?">
+    <p>A model is a set of numbers learned from examples.</p>
+    <p>You show it examples with the right answers. It finds a pattern. Then it can answer new questions that look like the examples.</p>
+  </div>
+  <div data-step="What you will build">
+    <p>Two tiny models.</p>
+    <p>One reads a sentence and says positive, negative or question.</p>
+    <p>The other reads a request, such as "ask for a name and say hello", and writes a small working program.</p>
+  </div>
+  <div data-step="How they learn">
+    <p>Both use one simple idea: words vote.</p>
+    <p>Every word gives points to the answers it has been seen with. The answer with the most points wins. You will watch it happen and try it yourself.</p>
+  </div>
+  <div data-step="Why run it locally?">
+    <p>Locally means on your own computer.</p>
+    <p>It is free. It is private. And these models are small enough for any laptop, with no graphics card.</p>
+  </div>
+  <div data-step="How this page works">
+    <p>One short chapter at a time. Use Next and Back at the bottom.</p>
+    <p>Words with a dotted line under them open a pop-up like this one. So do the "More" boxes. You never have to open them to keep going.</p>
+    <p>At the end there is a quiz. Score 75% or more and you can print a certificate.</p>
+  </div>
+  <div data-step="Before you start">
+    <p class="font-bold">Light or dark?</p>
+    <div data-widget="theme" class="mt-2"></div>
+    <p class="font-bold">Which computer will you use?</p>
+    <div data-widget="os" class="mt-2"></div>
+    <p class="text-soft">The commands in the tutorial will match your choice. You can change both later.</p>
+    <p class="text-soft">The colors are chosen to work for color-blind readers, and nothing depends on color alone.</p>
+  </div>
+</template>
+
+<template id="pop-model" data-title="Model">
+  <p>A file of numbers that turns an input into an answer. Here the input is some words, and the answer is a label or a function.</p>
+  <p>The numbers are not typed in by a person. They are learned from examples.</p>
+</template>
+<template id="pop-training" data-title="Training">
+  <p>The step where the computer studies your examples and sets the model's numbers. In this project, training takes seconds, not hours.</p>
+  <p>Chapter 4 shows what happens inside.</p>
+</template>
+<template id="pop-training-data" data-title="Training data">
+  <p>The examples the model learns from. Each example has an input and the right answer for it.</p>
+  <p>For the sentence model: a sentence and its label. For the code model: a request and its function.</p>
+</template>
+<template id="pop-label" data-title="Label">
+  <p>For sentences, the label is the answer you want the model to give, such as "positive".</p>
+  <p>In the code trainer the word is used a little differently. There, a label is a request written above a function, such as "ask for a name and say hello".</p>
+</template>
+<template id="pop-tab" data-title="Tab">
+  <p>The key on the left of the keyboard, usually marked Tab. It types one wide gap.</p>
+  <p>The training file needs a real Tab between the label and the sentence. Spaces do not count. Some text editors swap a Tab for spaces, and then training reports a line with no Tab.</p>
+</template>
+<template id="pop-unknown" data-title="unknown">
+  <p>The answer the sentence model gives when it has never seen any word in your sentence.</p>
+  <p>It is an honest "I can't tell". That is more useful than a guess, because you can decide what to do with it. Usually a person takes a look.</p>
+  <p>In Ollama and llama.cpp the model answers with the word <code>unknown</code>. The Go program says the same thing as a sentence: "none of those words appeared in the training file".</p>
+</template>
+<template id="pop-points" data-title="Points">
+  <p>A number that says how strongly a word points to an answer. Each word has one number for every possible answer.</p>
+  <p>Engineers call these numbers weights. They are what the model file stores.</p>
+</template>
+<template id="pop-round" data-title="Round">
+  <p>One trip through all the training examples, correcting the points after each one.</p>
+  <p>Engineers call a round an epoch.</p>
+</template>
+<template id="pop-go" data-title="Go">
+  <p>A programming language made at Google. It is free, runs on Windows, Mac and Linux, and is known for being simple to read.</p>
+  <p>This project uses Go twice: the trainers are written in it, and the code model writes Go programs.</p>
+  <p><a href="https://go.dev/tour/" target="_blank" rel="noopener">A Tour of Go</a> teaches the language in your browser.</p>
+</template>
+<template id="pop-gguf" data-title="GGUF">
+  <p>A file type for AI models. One file holds the model's numbers, its word list and its settings.</p>
+  <p>Many tools can open GGUF files, which is why a model saved this way can be moved from program to program.</p>
+  <p><a href="https://huggingface.co/docs/hub/en/gguf" target="_blank" rel="noopener">A short guide to GGUF</a></p>
+</template>
+<template id="pop-ollama" data-title="Ollama">
+  <p>A free app that runs AI models on your own computer. You give it a model file, and then you can chat with the model in a terminal or from other programs.</p>
+  <p><a href="https://ollama.com/download" target="_blank" rel="noopener">Download Ollama</a></p>
+</template>
+<template id="pop-llamacpp" data-title="llama.cpp">
+  <p>A free, open program that runs GGUF models on ordinary computers. Ollama uses it under the hood.</p>
+  <p><a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp on GitHub</a>, with install steps</p>
+</template>
+<template id="pop-terminal" data-title="Terminal">
+  <p>A window where you type commands instead of clicking.</p>
+  <ul>
+    <li><strong>Windows:</strong> open the Start menu and search for "Terminal". PowerShell and Command Prompt both work.</li>
+    <li><strong>Mac:</strong> open Spotlight and search for "Terminal".</li>
+    <li><strong>Linux:</strong> look for "Terminal" in your apps.</li>
+  </ul>
+  <p>To work inside the project folder, type <code>cd</code>, a space, then the path of the folder, and press Enter.</p>
+</template>
+<template id="pop-function" data-title="Function">
+  <p>A named block of code that does one job. A program can run a function by writing its name.</p>
+  <p>Example: a function called <code>sayHello</code> that prints "Hello, world!".</p>
+</template>
+<template id="pop-main" data-title="Base main">
+  <p>Every Go program starts running at a function called <code>main</code>.</p>
+  <p>The code writer starts each program from the same small base: the line <code>package main</code>, a list of the built-in tools the code uses, and a <code>main</code> that runs the chosen function.</p>
+</template>
+<template id="pop-helper" data-title="Helper">
+  <p>A small piece of code that several functions share. The sample has three. One of them, <code>ask</code>, prints a question and reads what the user types.</p>
+  <p>A helper is added to a program only when the chosen function uses it.</p>
+</template>
+<template id="pop-compile" data-title="Compile">
+  <p>To turn the code a person writes into a program the computer can run. The Go tool does this.</p>
+  <p>If the code has a mistake, such as a missing bracket, compiling fails and names the line.</p>
+</template>
+<template id="pop-token" data-title="Token">
+  <p>A small piece of text that a model reads or writes in one step. It can be a word, part of a word, or a symbol such as a bracket.</p>
+  <p>Your tiny models use whole words as tokens. Full-size models use tens of thousands of smaller pieces.</p>
+</template>
+<template id="pop-test-list" data-title="Test list">
+  <p>A file of examples, with their right answers, that is kept away from training. You use it only to measure the model.</p>
+  <p>Its job is to show how the model handles wording it has not seen before.</p>
+</template>
+
+<template id="pop-small" data-title="How small is small?">
+  <p>The sentence model in this project is an 11 KB file. A single phone photo is hundreds of times bigger. The code model is about 80 KB.</p>
+  <p>On a computer with two processor cores and no graphics card, the sentence model trained in under a hundredth of a second and answered in about 5 thousandths of a second.</p>
+  <p>The models behind chat assistants are millions of times bigger. That is why they need special hardware, and why these do not.</p>
+</template>
+<template id="pop-why15" data-title="Why only 15 sentences?">
+  <p>Fifteen is enough to see how everything works, and small enough to read in a minute.</p>
+  <p>It is not enough to be good. On nine test sentences the model had never seen, it got six right.</p>
+  <p>Real projects use hundreds or thousands of lines. Chapter 8 shows how to grow the file without guessing.</p>
+</template>
+<template id="pop-negative-points" data-title="Why can points be negative?">
+  <p>Take the word "refund". In the sample sentences it only shows up in complaints.</p>
+  <p>So the model gives it plus points for negative, and minus points for positive and question. Minus points are a word saying "probably not this one".</p>
+  <p>A vote against one answer helps the others just as much as a vote for them.</p>
+</template>
+<template id="pop-nudge" data-title="The nudge rule">
+  <div data-step="The mistake">
+    <p>Say the model reads a sentence with 2 known words. The right label is negative.</p>
+    <p>Its guess is 60% positive and 40% negative.</p>
+    <p>The mistake for each label is the guess minus what it should have been:</p>
+    <ul>
+      <li>positive: 0.60 − 0 = <strong>+0.60</strong>. Too high.</li>
+      <li>negative: 0.40 − 1 = <strong>−0.60</strong>. Too low.</li>
+    </ul>
+  </div>
+  <div data-step="The size of the step">
+    <p>The step is the mistake, times 0.5, divided by the square root of the number of known words.</p>
+    <p>The square root of 2 is about 1.41. So:</p>
+    <p class="font-mono">0.5 × 0.60 ÷ 1.41 = 0.21</p>
+    <p>The 0.5 is called the learning rate. It keeps every step small, so one odd example cannot wreck the points.</p>
+  </div>
+  <div data-step="The nudge">
+    <p>Each word in that sentence gets:</p>
+    <ul>
+      <li>positive points: 0.21 <strong>lower</strong></li>
+      <li>negative points: 0.21 <strong>higher</strong></li>
+    </ul>
+    <p>Next time the model sees these words, it leans a bit more toward negative.</p>
+    <p>One more detail: every nudge also shrinks the old points by a tiny amount, so no number can grow forever.</p>
+  </div>
+</template>
+<template id="pop-rounds" data-title="How many rounds are enough?">
+  <p>One round is rarely enough. After the first round, the toy model in this chapter is only 61% to 68% sure of the right labels. A coin flip would be 50%.</p>
+  <p>Each extra round changes less, because the mistakes get smaller. After enough rounds the points barely move.</p>
+  <p>The programs in this project always do 200 rounds. For files this small that takes well under a second.</p>
+</template>
+<template id="pop-noparams" data-title="Why the empty brackets?">
+  <p>Every example is written as <code>func name()</code>, with nothing inside the brackets.</p>
+  <p>That keeps the base program simple: <code>main</code> can run any of the functions the same way.</p>
+  <p>When a function needs something, such as a name or a number, it asks the person at the keyboard.</p>
+</template>
+<template id="pop-notnew" data-title="Can it write new code?">
+  <p>No. It picks the closest function you gave it and hands it back unchanged.</p>
+  <p>Ask for something it has no function for, and you get the nearest match, or "I don't know" when none of your words are known.</p>
+  <p>That limit is also why its programs work: each one was tested before the model was saved. Chapter 10 explains how full-size models write code they were never shown.</p>
+</template>
+<template id="pop-failcheck" data-title="A failed check">
+  <p>Suppose someone types a minus where the plus should be in the adding function. Training prints this and does not save a model:</p>
+  <pre class="cmd whitespace-pre-wrap">error: addTwoNumbers failed its check: after typing ["3" "4"] it should print "3 + 4 = 7", but it printed:
+First number: Second number: 3 + 4 = -1</pre>
+  <p>The message names the function, what was typed, what was expected, and what the program really printed. Fix the function and train again.</p>
+</template>
+<template id="pop-hints" data-title="A hint">
+  <p>Each failing request uses words the model has never seen. Give the right function a label that contains those words, in your own phrasing.</p>
+  <ul>
+    <li>For <code>addTwoNumbers</code>: <strong>a calculator for adding numbers</strong></li>
+    <li>For <code>reverseText</code>: <strong>flip the letters of a word</strong></li>
+    <li>For <code>echoUntilQuit</code>: <strong>be a parrot and repeat me</strong></li>
+  </ul>
+  <p>These are different wording from the test requests. That is the point.</p>
+</template>
+<template id="pop-answerkey" data-title="Why not copy the test request?">
+  <p>Imagine a class test where the teacher hands out the answers first. Everyone scores 100%, and nobody learned anything.</p>
+  <p>Copying a test request into the labels does the same to your model. That one request passes, but you no longer know how the model handles requests it has not seen.</p>
+  <p>Add a label with different wording. If the test passes then, the model really got better.</p>
+</template>
+<template id="pop-passmark" data-title="What score is good enough?">
+  <p>It depends on what a wrong answer costs. For a fun project, most answers right is fine.</p>
+  <p>For something people rely on, agree on a pass mark before you start. Write it down, and do not release a change that scores below it.</p>
+  <p>In this project the sample code model gets 37 of 40 test requests right, and the sample sentence model gets 6 of 9. More and better examples raise both.</p>
+</template>
+<template id="pop-whylocal" data-title="Why run it locally?">
+  <ul>
+    <li><strong>Private.</strong> Your text never leaves your computer.</li>
+    <li><strong>Free.</strong> No account and no charge per request.</li>
+    <li><strong>Repeatable.</strong> The same input gives the same answer, and the same training file gives the same model file.</li>
+  </ul>
+  <p>It is also the cheap way to find out what you really need. If the tiny model scores well enough on your test list, you are done.</p>
+  <p>If it does not, you now have a test list and a score. A bigger model has to beat that score before it is worth paying for.</p>
+</template>
+<template id="pop-speed" data-title="How fast is it on a plain CPU?">
+  <p>Measured on a computer with two processor cores and no graphics card:</p>
+  <ul>
+    <li>Training the sentence model: under a hundredth of a second</li>
+    <li>Training the code model, which also compiles and runs 12 programs: about 9 seconds the first time, about 1 second after that</li>
+    <li>One answer through Ollama: about 5 thousandths of a second</li>
+    <li>Memory used by llama.cpp with the sentence model loaded: about 23 MB</li>
+  </ul>
+  <p>Your computer will give different numbers, but the same picture: this is light work for any machine.</p>
+</template>
+<template id="pop-trouble" data-title="Something went wrong">
+  <ul>
+    <li><strong>Go not found.</strong> Run the setup script first. It offers to install Go.</li>
+    <li><strong>no such file or directory</strong>, or <strong>there is no model yet.</strong> The model file is missing. Run the train step first.</li>
+    <li><strong>expected label&lt;TAB&gt;sentence.</strong> A line in the training file has no Tab. See chapter 2.</li>
+    <li><strong>a program does not compile.</strong> The message names the function and the mistake.</li>
+    <li><strong>failed its check.</strong> The program ran but did not print the expected output. The message shows what it printed.</li>
+    <li><strong>Ollama isn't running.</strong> Open the Ollama app, then try again.</li>
+    <li><strong>Ollama still gives the old answers.</strong> Ollama keeps its own copy of the model. Run the ollama-setup script again after every training.</li>
+  </ul>
+  <p>Each folder's <code>README.md</code> has a longer list.</p>
+</template>
+
+<template id="pop-refs-tools" data-title="The tools and their guides">
+  <p class="font-bold">Go</p>
+  <ul>
+    <li><a href="https://go.dev/doc/install" target="_blank" rel="noopener">Install Go</a></li>
+    <li><a href="https://go.dev/tour/" target="_blank" rel="noopener">A Tour of Go</a>, a lesson you run in your browser</li>
+  </ul>
+  <p class="font-bold">Ollama</p>
+  <ul>
+    <li><a href="https://ollama.com/download" target="_blank" rel="noopener">Download Ollama</a></li>
+    <li><a href="https://docs.ollama.com/import" target="_blank" rel="noopener">Importing a GGUF model</a></li>
+    <li><a href="https://docs.ollama.com/modelfile" target="_blank" rel="noopener">The Modelfile reference</a></li>
+  </ul>
+  <p class="font-bold">llama.cpp and GGUF</p>
+  <ul>
+    <li><a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener">llama.cpp</a>, with install steps</li>
+    <li><a href="https://huggingface.co/docs/hub/en/gguf" target="_blank" rel="noopener">What a GGUF file is</a></li>
+    <li><a href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md" target="_blank" rel="noopener">The GGUF format, in full detail</a></li>
+  </ul>
+  <p class="font-bold">This page</p>
+  <ul>
+    <li><a href="https://tailwindcss.com/docs/installation/play-cdn" target="_blank" rel="noopener">Tailwind CSS in the browser</a>, used for the styling</li>
+  </ul>
+</template>
+<template id="pop-refs-learn" data-title="Learn more and build bigger">
+  <p class="font-bold">The ideas</p>
+  <ul>
+    <li><a href="https://developers.google.com/machine-learning/crash-course" target="_blank" rel="noopener">Machine Learning Crash Course</a>, Google's free course</li>
+    <li><a href="https://victorzhou.com/blog/softmax/" target="_blank" rel="noopener">A simple explanation of softmax</a>, the rule that turns totals into percentages</li>
+    <li><a href="https://en.wikipedia.org/wiki/Softmax_function" target="_blank" rel="noopener">Softmax function</a> on Wikipedia</li>
+  </ul>
+  <p class="font-bold">Build a real language model</p>
+  <ul>
+    <li><a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Neural Networks: Zero to Hero</a>, a video course that builds up to a small GPT</li>
+    <li><a href="https://github.com/karpathy/nanoGPT" target="_blank" rel="noopener">nanoGPT</a>, a small, readable program for training GPT models</li>
+  </ul>
+  <p class="font-bold">Adapt an existing model</p>
+  <ul>
+    <li><a href="https://huggingface.co/docs/transformers/en/training" target="_blank" rel="noopener">Fine-tuning guide</a> from Hugging Face</li>
+    <li><a href="https://github.com/unslothai/unsloth" target="_blank" rel="noopener">Unsloth</a>, a tool for fine-tuning that can save GGUF files</li>
+  </ul>
+</template>
+<template id="pop-refs-papers" data-title="The research behind each step">
+  <p class="font-bold">1. Reading code</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2211.15533" target="_blank" rel="noopener">The Stack</a>: 3.1 TB of openly licensed code in 30 languages</li>
+    <li><a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener">Codex</a>: a language model trained further on public code from GitHub</li>
+  </ul>
+  <p class="font-bold">2. Predicting the next piece</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2305.06161" target="_blank" rel="noopener">StarCoder</a>: trained on 1 trillion tokens from more than 80 languages</li>
+    <li><a href="https://arxiv.org/abs/2207.14255v1" target="_blank" rel="noopener">Fill in the middle</a>: how models learn to insert code between two parts</li>
+  </ul>
+  <p class="font-bold">3. Following requests</p>
+  <ul>
+    <li><a href="https://arxiv.org/pdf/2308.12950" target="_blank" rel="noopener">Code Llama</a>: has versions trained to follow instructions</li>
+    <li><a href="https://arxiv.org/abs/2312.02120" target="_blank" rel="noopener">Magicoder</a>: 75,000 request and answer pairs written by a model</li>
+  </ul>
+  <p class="font-bold">4. Learning from running code</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2203.07814v1" target="_blank" rel="noopener">AlphaCode</a>: writes many programs and keeps the ones that behave correctly</li>
+    <li><a href="https://arxiv.org/abs/2502.18449" target="_blank" rel="noopener">SWE-RL</a>: tuning a model by scoring its fixes to real software problems</li>
+  </ul>
+  <p class="font-bold">5. Measuring</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener">HumanEval</a>: 164 hand-written problems</li>
+    <li><a href="https://arxiv.org/abs/2108.07732" target="_blank" rel="noopener">MBPP</a>: 974 short tasks for beginner programmers</li>
+    <li><a href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener">SWE-bench</a>: 2,294 real problems from 12 software projects</li>
+  </ul>
+</template>
+
+<script type="application/json" id="data-sentences">[["positive","I love this product, it works great"],["positive","The service was fast and friendly"],["positive","Best purchase I have made all year"],["positive","Really happy with the quality"],["positive","Setup was easy and it runs perfectly"],["negative","This broke after two days"],["negative","Terrible support, nobody answered my email"],["negative","I want a refund, it does not work"],["negative","The quality is awful and it feels cheap"],["negative","Very slow and full of problems"],["question","How do I reset my password?"],["question","What time does the store open?"],["question","Where can I download the manual?"],["question","Does this come in other colors?"],["question","Can you tell me how long shipping takes?"]]</script>
+<script type="application/json" id="data-code">[{"name":"sayHello","labels":["say hello","print hello world","write a hello world program","show a greeting on the screen","display a welcome message"],"input":[],"output":["Hello, world!"],"source":"// sayHello prints a greeting.\n//\n// label: say hello\n// label: print hello world\n// label: write a hello world program\n// label: show a greeting on the screen\n// label: display a welcome message\n// output: Hello, world!\nfunc sayHello() {\n\tfmt.Println(\"Hello, world!\")\n}","program":"package main\n\nimport \"fmt\"\n\nfunc main() {\n\tsayHello()\n}\n\n// sayHello prints a greeting.\nfunc sayHello() {\n\tfmt.Println(\"Hello, world!\")\n}\n"},{"name":"countToTen","labels":["count from 1 to 10","print the numbers one to ten","show a list of numbers from 1 up to 10","count to ten","counting numbers"],"input":[],"output":["1","10"],"source":"// countToTen prints the numbers from 1 to 10, one per line.\n//\n// label: count from 1 to 10\n// label: print the numbers one to ten\n// label: show a list of numbers from 1 up to 10\n// label: count to ten\n// label: counting numbers\n// output: 1\n// output: 10\nfunc countToTen() {\n\tfor number := 1; number \u003c= 10; number++ {\n\t\tfmt.Println(number)\n\t}\n}","program":"package main\n\nimport \"fmt\"\n\nfunc main() {\n\tcountToTen()\n}\n\n// countToTen prints the numbers from 1 to 10, one per line.\nfunc countToTen() {\n\tfor number := 1; number \u003c= 10; number++ {\n\t\tfmt.Println(number)\n\t}\n}\n"},{"name":"printTriangle","labels":["print a triangle of stars","draw a triangle made of stars","show a star pattern","print a pyramid shape with asterisks"],"input":[],"output":["*","*****"],"source":"// printTriangle draws a triangle of stars, five rows tall.\n//\n// label: print a triangle of stars\n// label: draw a triangle made of stars\n// label: show a star pattern\n// label: print a pyramid shape with asterisks\n// output: *\n// output: *****\nfunc printTriangle() {\n\tfor row := 1; row \u003c= 5; row++ {\n\t\tfmt.Println(strings.Repeat(\"*\", row))\n\t}\n}","program":"package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\tprintTriangle()\n}\n\n// printTriangle draws a triangle of stars, five rows tall.\nfunc printTriangle() {\n\tfor row := 1; row \u003c= 5; row++ {\n\t\tfmt.Println(strings.Repeat(\"*\", row))\n\t}\n}\n"},{"name":"showDateAndTime","labels":["print the current date and time","show what time it is now","display today's date","what is the time","tell me the date"],"input":[],"output":["Today is","The time is"],"source":"// showDateAndTime prints today's date and the current time.\n//\n// label: print the current date and time\n// label: show what time it is now\n// label: display today's date\n// label: what is the time\n// label: tell me the date\n// output: Today is\n// output: The time is\nfunc showDateAndTime() {\n\tnow := time.Now()\n\tfmt.Println(\"Today is\", now.Format(\"Monday, 2 January 2006\"))\n\tfmt.Println(\"The time is\", now.Format(\"15:04\"))\n}","program":"package main\n\nimport (\n\t\"fmt\"\n\t\"time\"\n)\n\nfunc main() {\n\tshowDateAndTime()\n}\n\n// showDateAndTime prints today's date and the current time.\nfunc showDateAndTime() {\n\tnow := time.Now()\n\tfmt.Println(\"Today is\", now.Format(\"Monday, 2 January 2006\"))\n\tfmt.Println(\"The time is\", now.Format(\"15:04\"))\n}\n"},{"name":"greetByName","labels":["ask for a name and say hello","greet the user by name","read the user's name and print a greeting","what is your name","ask who the person is and welcome them"],"input":["Ada"],"output":["Hello, Ada!"],"source":"// greetByName asks for a name and says hello to that person.\n//\n// label: ask for a name and say hello\n// label: greet the user by name\n// label: read the user's name and print a greeting\n// label: what is your name\n// label: ask who the person is and welcome them\n// input: Ada\n// output: Hello, Ada!\nfunc greetByName() {\n\tname := ask(\"What is your name? \")\n\tfmt.Printf(\"Hello, %s!\\n\", name)\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\tgreetByName()\n}\n\n// greetByName asks for a name and says hello to that person.\nfunc greetByName() {\n\tname := ask(\"What is your name? \")\n\tfmt.Printf(\"Hello, %s!\\n\", name)\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n"},{"name":"addTwoNumbers","labels":["ask for two numbers and print their sum","add two numbers typed by the user","read two numbers and show the total","sum of two numbers","adding numbers together"],"input":["3","4"],"output":["3 + 4 = 7"],"source":"// addTwoNumbers asks for two whole numbers and prints their sum.\n//\n// label: ask for two numbers and print their sum\n// label: add two numbers typed by the user\n// label: read two numbers and show the total\n// label: sum of two numbers\n// label: adding numbers together\n// input: 3\n// input: 4\n// output: 3 + 4 = 7\nfunc addTwoNumbers() {\n\tfirst := askNumber(\"First number: \")\n\tsecond := askNumber(\"Second number: \")\n\tfmt.Printf(\"%d + %d = %d\\n\", first, second, first+second)\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\taddTwoNumbers()\n}\n\n// addTwoNumbers asks for two whole numbers and prints their sum.\nfunc addTwoNumbers() {\n\tfirst := askNumber(\"First number: \")\n\tsecond := askNumber(\"Second number: \")\n\tfmt.Printf(\"%d + %d = %d\\n\", first, second, first+second)\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n\n// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}\n"},{"name":"printTimesTable","labels":["ask for a number and print its times table","show the multiplication table for a number","multiply a number by 1 to 10","print a times table"],"input":["7"],"output":["7 x 1 = 7","7 x 10 = 70"],"source":"// printTimesTable asks for a number and prints its times table up to 10.\n//\n// label: ask for a number and print its times table\n// label: show the multiplication table for a number\n// label: multiply a number by 1 to 10\n// label: print a times table\n// input: 7\n// output: 7 x 1 = 7\n// output: 7 x 10 = 70\nfunc printTimesTable() {\n\tnumber := askNumber(\"Which times table? \")\n\tfor step := 1; step \u003c= 10; step++ {\n\t\tfmt.Printf(\"%d x %d = %d\\n\", number, step, number*step)\n\t}\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tprintTimesTable()\n}\n\n// printTimesTable asks for a number and prints its times table up to 10.\nfunc printTimesTable() {\n\tnumber := askNumber(\"Which times table? \")\n\tfor step := 1; step \u003c= 10; step++ {\n\t\tfmt.Printf(\"%d x %d = %d\\n\", number, step, number*step)\n\t}\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n\n// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}\n"},{"name":"checkEvenOrOdd","labels":["ask for a number and say if it is even or odd","check whether a number is even","is the number odd or even","tell me if a number is odd"],"input":["9"],"output":["9 is odd"],"source":"// checkEvenOrOdd asks for a whole number and says whether it is even or odd.\n//\n// label: ask for a number and say if it is even or odd\n// label: check whether a number is even\n// label: is the number odd or even\n// label: tell me if a number is odd\n// input: 9\n// output: 9 is odd\nfunc checkEvenOrOdd() {\n\tnumber := askNumber(\"Type a whole number: \")\n\tif number%2 == 0 {\n\t\tfmt.Println(number, \"is even.\")\n\t} else {\n\t\tfmt.Println(number, \"is odd.\")\n\t}\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tcheckEvenOrOdd()\n}\n\n// checkEvenOrOdd asks for a whole number and says whether it is even or odd.\nfunc checkEvenOrOdd() {\n\tnumber := askNumber(\"Type a whole number: \")\n\tif number%2 == 0 {\n\t\tfmt.Println(number, \"is even.\")\n\t} else {\n\t\tfmt.Println(number, \"is odd.\")\n\t}\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n\n// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}\n"},{"name":"reverseText","labels":["ask for a word and print it backwards","reverse the text the user types","read a sentence and show it in reverse","spell a word backwards"],"input":["hello"],"output":["olleh"],"source":"// reverseText asks for some text and prints it backwards.\n//\n// label: ask for a word and print it backwards\n// label: reverse the text the user types\n// label: read a sentence and show it in reverse\n// label: spell a word backwards\n// input: hello\n// output: olleh\nfunc reverseText() {\n\tletters := []rune(ask(\"Type some text: \"))\n\tfor left, right := 0, len(letters)-1; left \u003c right; left, right = left+1, right-1 {\n\t\tletters[left], letters[right] = letters[right], letters[left]\n\t}\n\tfmt.Println(string(letters))\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\treverseText()\n}\n\n// reverseText asks for some text and prints it backwards.\nfunc reverseText() {\n\tletters := []rune(ask(\"Type some text: \"))\n\tfor left, right := 0, len(letters)-1; left \u003c right; left, right = left+1, right-1 {\n\t\tletters[left], letters[right] = letters[right], letters[left]\n\t}\n\tfmt.Println(string(letters))\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n"},{"name":"countWords","labels":["ask for a sentence and count the words","count how many words the user types","read a line of text and print the number of words","word count"],"input":["the quick brown fox"],"output":["Number of words: 4"],"source":"// countWords asks for a sentence and prints how many words it has.\n//\n// label: ask for a sentence and count the words\n// label: count how many words the user types\n// label: read a line of text and print the number of words\n// label: word count\n// input: the quick brown fox\n// output: Number of words: 4\nfunc countWords() {\n\tsentence := ask(\"Type a sentence: \")\n\tfmt.Println(\"Number of words:\", len(strings.Fields(sentence)))\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\tcountWords()\n}\n\n// countWords asks for a sentence and prints how many words it has.\nfunc countWords() {\n\tsentence := ask(\"Type a sentence: \")\n\tfmt.Println(\"Number of words:\", len(strings.Fields(sentence)))\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n"},{"name":"convertCelsius","labels":["convert celsius to fahrenheit","ask for a temperature and convert it to fahrenheit","change degrees celsius into fahrenheit","temperature converter"],"input":["100"],"output":["212.0°F"],"source":"// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.\n//\n// label: convert celsius to fahrenheit\n// label: ask for a temperature and convert it to fahrenheit\n// label: change degrees celsius into fahrenheit\n// label: temperature converter\n// input: 100\n// output: 212.0°F\nfunc convertCelsius() {\n\tcelsius, err := strconv.ParseFloat(ask(\"Temperature in Celsius: \"), 64)\n\tif err != nil {\n\t\tfmt.Println(\"That is not a number.\")\n\t\treturn\n\t}\n\tfmt.Printf(\"%.1f°C is %.1f°F\\n\", celsius, celsius*9/5+32)\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tconvertCelsius()\n}\n\n// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.\nfunc convertCelsius() {\n\tcelsius, err := strconv.ParseFloat(ask(\"Temperature in Celsius: \"), 64)\n\tif err != nil {\n\t\tfmt.Println(\"That is not a number.\")\n\t\treturn\n\t}\n\tfmt.Printf(\"%.1f°C is %.1f°F\\n\", celsius, celsius*9/5+32)\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n"},{"name":"echoUntilQuit","labels":["repeat what the user types until they type quit","echo every line back","keep reading lines and print each one","copy my input to the screen until I say stop"],"input":["hello","quit"],"output":["You typed: hello","Goodbye!"],"source":"// echoUntilQuit repeats every line the user types until they type quit.\n//\n// label: repeat what the user types until they type quit\n// label: echo every line back\n// label: keep reading lines and print each one\n// label: copy my input to the screen until I say stop\n// input: hello\n// input: quit\n// output: You typed: hello\n// output: Goodbye!\nfunc echoUntilQuit() {\n\tfor {\n\t\tline := ask(\"Type something (or quit): \")\n\t\tif line == \"quit\" {\n\t\t\tfmt.Println(\"Goodbye!\")\n\t\t\treturn\n\t\t}\n\t\tfmt.Println(\"You typed:\", line)\n\t}\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\techoUntilQuit()\n}\n\n// echoUntilQuit repeats every line the user types until they type quit.\nfunc echoUntilQuit() {\n\tfor {\n\t\tline := ask(\"Type something (or quit): \")\n\t\tif line == \"quit\" {\n\t\t\tfmt.Println(\"Goodbye!\")\n\t\t\treturn\n\t\t}\n\t\tfmt.Println(\"You typed:\", line)\n\t}\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n"}]</script>
+
+<script>
+'use strict';
+
+// ---------- settings ----------
+
+// The address of your GitHub repo, for example "https://github.com/your-name/txt2gguf".
+// While this is empty, the GitHub button opens the list of files instead.
+const REPO_URL = '';
+const REPO_BRANCH = 'main';
+
+const PASS_SHARE = 0.75; // share of quiz answers needed for the certificate
+
+// ---------- small helpers ----------
+
+const $ = id => document.getElementById(id);
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(text, className, onClick) {
+  const b = el('button', className, text);
+  b.type = 'button';
+  b.onclick = onClick;
+  return b;
+}
+
+// Remembers choices between visits. Falls back to memory where storage is blocked.
+const store = {
+  memory: {},
+  get(key, fallback) {
+    try {
+      const raw = localStorage.getItem('ttm-' + key);
+      if (raw !== null) return JSON.parse(raw);
+    } catch (e) { /* use memory */ }
+    return key in this.memory ? this.memory[key] : fallback;
+  },
+  set(key, value) {
+    this.memory[key] = value;
+    try { localStorage.setItem('ttm-' + key, JSON.stringify(value)); } catch (e) { /* memory only */ }
+  },
+};
+
+const SENTENCES = JSON.parse($('data-sentences').textContent); // [label, sentence]
+const CODE = JSON.parse($('data-code').textContent);           // {name, labels, input, output, source, program}
+
+// ---------- the model: words vote ----------
+// The same steps as matcher.go in the project.
+
+const ROUNDS = 200, LEARN_RATE = 0.5, SHRINK = 1e-4;
+const SPACE = /\s/u, DROPPED = /\p{C}/u, PUNCT = /\p{P}/u, SYMBOL = /\p{S}/u;
+const CJK = /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF\u{20000}-\u{2A6DF}\u{2A700}-\u{2B73F}\u{2B740}-\u{2B81F}\u{2B920}-\u{2CEAF}\u{2F800}-\u{2FA1F}]/u;
+
+// Lowercase words. Each punctuation mark is a word of its own.
+function words(text) {
+  const out = [];
+  let cur = '';
+  const flush = () => { if (cur) out.push(cur); cur = ''; };
+  for (const ch of text) {
+    if (SPACE.test(ch)) flush();
+    else if (ch === '\ufffd' || DROPPED.test(ch)) continue;
+    else if (PUNCT.test(ch) || (ch < '\x7f' && SYMBOL.test(ch)) || CJK.test(ch)) { flush(); out.push(ch); }
+    else cur += ch.toLowerCase();
+  }
+  flush();
+  return out;
+}
+
+// examples is one list of texts per answer. All points start at zero.
+function newModel(examples) {
+  const index = new Map(), data = [];
+  examples.forEach((texts, answer) => texts.forEach(text => {
+    const feats = words(text).map(w => index.get(w) ?? index.set(w, index.size).get(w));
+    if (feats.length) data.push({ answer, feats });
+  }));
+  return { index, answers: examples.length, points: new Float32Array(examples.length * index.size), data, order: data.map((_, i) => i), seed: 1, rounds: 0 };
+}
+
+const pointsOf = (m, answer, word) => m.points[answer * m.index.size + word];
+
+// Turns the words of one text into each answer's share of the vote.
+function shares(m, feats) {
+  const adjust = 1 / Math.sqrt(Math.max(feats.length, 1));
+  const totals = [];
+  for (let a = 0; a < m.answers; a++) {
+    let sum = 0;
+    for (const f of feats) sum += pointsOf(m, a, f) * adjust;
+    totals.push(sum);
+  }
+  const top = Math.max(...totals);
+  let all = 0;
+  for (let a = 0; a < totals.length; a++) all += totals[a] = Math.exp(totals[a] - top);
+  return totals.map(v => v / all);
+}
+
+// One round: go through every example in a shuffled order and nudge the points.
+function practice(m, rounds) {
+  for (let r = 0; r < rounds; r++) {
+    for (let i = m.order.length - 1; i > 0; i--) {
+      m.seed = (m.seed * 1664525 + 1013904223) >>> 0;
+      const j = Math.floor(m.seed / 2 ** 32 * (i + 1));
+      [m.order[i], m.order[j]] = [m.order[j], m.order[i]];
+    }
+    for (const i of m.order) {
+      const ex = m.data[i];
+      const adjust = 1 / Math.sqrt(ex.feats.length);
+      shares(m, ex.feats).forEach((share, a) => {
+        const mistake = a === ex.answer ? share - 1 : share;
+        for (const f of ex.feats) {
+          const k = a * m.index.size + f;
+          m.points[k] = m.points[k] - LEARN_RATE * (mistake * adjust + SHRINK * m.points[k]);
+        }
+      });
+    }
+    m.rounds++;
+  }
+  return m;
+}
+
+// Asks the model about a text. best is -1 when no word is known.
+function ask(m, text) {
+  const all = words(text);
+  const known = all.filter(w => m.index.has(w));
+  const feats = known.map(w => m.index.get(w));
+  const unknown = [...new Set(all.filter(w => !m.index.has(w)))];
+  if (!feats.length) return { known, unknown, feats, share: null, best: -1 };
+  const share = shares(m, feats);
+  return { known, unknown, feats, share, best: share.indexOf(Math.max(...share)) };
+}
+
+const LABELS = [...new Set(SENTENCES.map(s => s[0]))].sort();
+const labeler = practice(newModel(LABELS.map(l => SENTENCES.filter(s => s[0] === l).map(s => s[1]))), ROUNDS);
+const coder = practice(newModel(CODE.map(c => c.labels)), ROUNDS);
+
+// ---------- shared pieces of the demos ----------
+
+const signed = v => Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '\u2212') + Math.abs(v).toFixed(1);
+const percent = v => Math.round(100 * v) + '%';
+
+// A row per answer: its name, a bar and its share. One color, because the
+// rows are one measure; the winner is marked in bold. Long names go above the bar.
+function meters(rows, stacked) {
+  const list = el('div', 'mt-3 grid gap-x-3 gap-y-2 ' + (stacked ? 'grid-cols-[1fr_3rem]' : 'grid-cols-[fit-content(10rem)_1fr_3rem]'));
+  list.setAttribute('role', 'list');
+  for (const row of rows) {
+    const item = el('div', 'col-span-full grid grid-cols-subgrid items-center');
+    item.setAttribute('role', 'listitem');
+    item.title = `${row.name}: ${(100 * row.share).toFixed(1)}%`;
+    const track = el('span', 'block h-3 rounded-r bg-track forced-colors:border forced-colors:border-[CanvasText]');
+    const fill = el('span', 'block h-3 rounded-r bg-chart forced-colors:bg-[Highlight]');
+    fill.style.width = 100 * row.share + '%';
+    track.append(fill);
+    item.append(
+      el('span', (stacked ? 'col-span-full ' : 'truncate ') + (row.code ? 'font-mono text-sm ' : '') + (row.win ? 'font-bold' : ''), row.name),
+      track,
+      el('span', 'text-right tabular-nums ' + (row.win ? 'font-bold' : ''), percent(row.share)));
+    list.append(item);
+  }
+  return list;
+}
+
+// The table of points: one row per known word, one column per answer.
+function votesTable(m, columns, result, caption) {
+  const table = el('table', 'votes');
+  table.append(el('caption', 'sr-only', caption));
+  const head = el('tr');
+  head.append(el('th', '', 'Word'), ...columns.map(c => el('th', c.code ? 'font-mono' : '', c.name)));
+  const thead = el('thead');
+  thead.append(head);
+  const tbody = el('tbody');
+  const sums = columns.map(() => 0);
+  result.known.forEach((word, i) => {
+    const row = el('tr');
+    row.append(el('th', 'font-normal', word));
+    columns.forEach((c, j) => {
+      const shown = Math.round(10 * pointsOf(m, c.answer, result.feats[i])) / 10;
+      sums[j] += shown;
+      row.append(el('td', '', signed(shown)));
+    });
+    tbody.append(row);
+  });
+  const foot = el('tr');
+  foot.append(el('th', '', 'Total'), ...sums.map(s => el('td', '', signed(s))));
+  const tfoot = el('tfoot');
+  tfoot.append(foot);
+  table.append(thead, tbody, tfoot);
+  const wrap = el('div', 'overflow-x-auto');
+  wrap.tabIndex = 0;
+  wrap.append(table);
+  return { node: wrap, sums };
+}
+
+function unknownNote(result) {
+  if (!result.unknown.length) return null;
+  return el('p', 'mt-2 text-sm text-soft', `Not in the training file, so ${result.unknown.length === 1 ? 'it counts' : 'they count'} as 0: ${result.unknown.join(', ')}`);
+}
+
+function chips(container, texts, onPick) {
+  container.replaceChildren(...texts.map(t => button(t, 'chip', () => onPick(t))));
+}
+
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+  } catch (e) {
+    btn.textContent = 'Select the text and copy it';
+  }
+  setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+}
+
+// ---------- chapters 2 and 3: the sentence labeler ----------
+
+let sentence = 'It broke and I want a refund';
+
+function drawSentence() {
+  document.querySelectorAll('[data-say]').forEach(input => { if (input.value !== sentence) input.value = sentence; });
+  const r = ask(labeler, sentence);
+
+  // Chapter 2: the answer.
+  const a = $('say-result');
+  if (!sentence.trim()) a.replaceChildren(el('p', 'text-soft', 'Type a sentence above.'));
+  else if (r.best < 0) {
+    a.replaceChildren(
+      el('p', 'text-lg', 'The model says: '),
+      el('p', 'mt-2 text-soft', 'None of these words are in the 15 training sentences, so the model has nothing to go on.'));
+    a.firstChild.append(el('strong', '', 'unknown'));
+  } else {
+    const line = el('p', 'text-lg', 'The model says: ');
+    line.append(el('strong', '', LABELS[r.best]));
+    a.replaceChildren(line, meters(LABELS.map((name, i) => ({ name, share: r.share[i], win: i === r.best }))));
+    const note = unknownNote(r);
+    if (note) a.append(note);
+  }
+
+  // Chapter 3: the votes behind it.
+  const b = $('vote-result');
+  if (r.best < 0) {
+    b.replaceChildren(el('p', 'mt-3', sentence.trim() ? 'The model knows none of these words. Every total is 0, so it answers unknown.' : 'Type a sentence above.'));
+    return;
+  }
+  const table = votesTable(labeler, LABELS.map((name, answer) => ({ name, answer })), r, 'Points of each word for each label');
+  const clear = table.sums.every((sum, i) => i === r.best || sum < table.sums[r.best] - 0.05);
+  const verdict = el('p', 'mt-3');
+  if (clear) verdict.append('Biggest total: ', el('strong', '', LABELS[r.best]), '. That is the answer.');
+  else verdict.append('The table shows rounded numbers, and here the totals are very close. With the exact numbers, ', el('strong', '', LABELS[r.best]), ' is ahead. That is the answer.');
+  b.replaceChildren(table.node, verdict);
+  const note = unknownNote(r);
+  if (note) b.append(note);
+  b.append(el('p', 'mt-4', 'The model also turns the totals into percentages, to show how sure it is:'),
+    meters(LABELS.map((name, i) => ({ name, share: r.share[i], win: i === r.best }))));
+}
+
+document.querySelectorAll('[data-say]').forEach(input => {
+  input.oninput = () => { sentence = input.value; drawSentence(); };
+});
+document.querySelectorAll('[data-say-chips]').forEach(box => {
+  chips(box, ['It broke and I want a refund', 'How do I reset it?', 'I love it, works great', 'zzz qqq'], t => { sentence = t; drawSentence(); });
+});
+
+// The pop-up that walks from totals to percentages, with the numbers of the
+// sentence that is on screen.
+function percentSteps() {
+  const r = ask(labeler, sentence);
+  const step = (title, ...nodes) => {
+    const node = el('div');
+    node.append(...nodes);
+    return { title, node };
+  };
+  if (r.best < 0) {
+    return { title: 'From totals to percentages', steps: [step('From totals to percentages', el('p', '', 'Type a sentence with at least one known word in chapter 3, then open this again to see its numbers.'))] };
+  }
+  const n = r.feats.length;
+  const totals = LABELS.map((_, a) => r.feats.reduce((sum, f) => sum + pointsOf(labeler, a, f), 0));
+  const adjusted = totals.map(t => t / Math.sqrt(n));
+  const grown = adjusted.map(Math.exp);
+  const all = grown.reduce((a, b) => a + b, 0);
+  const list = lines => {
+    const ul = el('ul', 'font-mono text-sm');
+    ul.append(...lines.map(l => el('li', '', l)));
+    return ul;
+  };
+  const num = v => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(2);
+  return {
+    title: 'From totals to percentages',
+    steps: [
+      step('1. Start with the totals',
+        el('p', '', `Your sentence: "${sentence.trim()}"`),
+        el('p', '', 'The exact totals, before rounding:'),
+        list(LABELS.map((l, i) => `${l}: ${num(totals[i])}`))),
+      step('2. Adjust for length',
+        el('p', '', `This sentence has ${n} known word${n === 1 ? '' : 's'}. Each total is divided by the square root of ${n}, which is ${Math.sqrt(n).toFixed(2)}.`),
+        el('p', '', 'The square root of a number is the value that, multiplied by itself, gives that number. Dividing by it stops long sentences from winning just by being long.'),
+        list(LABELS.map((l, i) => `${l}: ${num(totals[i])} \u00f7 ${Math.sqrt(n).toFixed(2)} = ${num(adjusted[i])}`))),
+      step('3. Make the winner stand out',
+        el('p', '', 'Each number becomes "e to the power of" that number. e is a special number, about 2.718. Calculators have a button for this, often marked e\u02e3.'),
+        el('p', '', 'It makes big numbers much bigger and turns minus numbers into small plus numbers.'),
+        list(LABELS.map((l, i) => `${l}: e^${num(adjusted[i])} = ${grown[i].toFixed(2)}`))),
+      step('4. Turn them into shares',
+        el('p', '', `Add the three results: ${all.toFixed(2)}. Then divide each one by that sum.`),
+        list(LABELS.map((l, i) => `${l}: ${grown[i].toFixed(2)} \u00f7 ${all.toFixed(2)} = ${percent(grown[i] / all)}`)),
+        el('p', '', 'These are the percentages on the page. Together they make 100%. Rounding can hide a point or two.'),
+        el('p', '', 'Engineers call this rule softmax.')),
+    ],
+  };
+}
+
+// ---------- chapter 4: practice rounds ----------
+
+const TOY = [['positive', 'great movie'], ['negative', 'awful movie'], ['positive', 'great fun'], ['negative', 'awful mess']];
+const TOY_LABELS = ['negative', 'positive'];
+let toy;
+
+function resetToy() {
+  toy = newModel(TOY_LABELS.map(l => TOY.filter(t => t[0] === l).map(t => t[1])));
+  drawToy();
+}
+
+function drawToy() {
+  const out = $('toy-result');
+  const title = el('p', 'font-bold', toy.rounds === 0 ? 'Round 0: nothing learned yet' : `After ${toy.rounds} round${toy.rounds === 1 ? '' : 's'}`);
+
+  const table = el('table', 'votes');
+  table.append(el('caption', 'sr-only', 'Points of each word for each label'));
+  const head = el('tr');
+  head.append(el('th', '', 'Word'), ...TOY_LABELS.map(l => el('th', '', l)));
+  const thead = el('thead');
+  thead.append(head);
+  const tbody = el('tbody');
+  const two = v => Math.abs(v) < 0.005 ? '0.00' : (v > 0 ? '+' : '\u2212') + Math.abs(v).toFixed(2);
+  for (const [word, f] of toy.index) {
+    const row = el('tr');
+    row.append(el('th', 'font-normal', word), ...TOY_LABELS.map((_, a) => el('td', '', two(pointsOf(toy, a, f)))));
+    tbody.append(row);
+  }
+  table.append(thead, tbody);
+
+  const guesses = TOY.map(([label, text]) => {
+    const r = ask(toy, text);
+    return { name: `${text} (${label})`, share: r.share[TOY_LABELS.indexOf(label)], win: false };
+  });
+  out.replaceChildren(title, table,
+    el('p', 'mt-4', 'How sure the model is of the right label for each training sentence:'),
+    meters(guesses, true));
+}
+
+$('toy-1').onclick = () => { practice(toy, 1); drawToy(); };
+$('toy-10').onclick = () => { practice(toy, 10); drawToy(); };
+$('toy-reset').onclick = resetToy;
+
+// ---------- chapter 5: the code writer ----------
+
+let request = 'ask for a name and say hello';
+
+function drawCode() {
+  const input = $('ask-code');
+  if (input.value !== request) input.value = request;
+  const out = $('code-result');
+  if (!request.trim()) return out.replaceChildren(el('p', 'text-soft', 'Type a request above.'));
+  const r = ask(coder, request);
+  if (r.best < 0) {
+    return out.replaceChildren(el('p', '', "I don't know how to write that yet. None of these words appear in any label. On your own computer, you would add a function for it, or a label that uses those words."));
+  }
+  const ranked = r.share.map((share, i) => ({ name: CODE[i].name, share, i })).sort((a, b) => b.share - a.share).slice(0, 3);
+  const line = el('p', 'text-lg', 'The model picks: ');
+  line.append(el('strong', 'font-mono', CODE[r.best].name));
+  const pre = el('pre', 'cmd max-h-96', CODE[r.best].program);
+  pre.style.tabSize = 4;
+  pre.tabIndex = 0;
+  pre.setAttribute('aria-label', 'The program');
+  const copy = button('Copy', 'btn mt-2', () => copyText(CODE[r.best].program, copy));
+  out.replaceChildren(line,
+    meters(ranked.map(x => ({ name: x.name, share: x.share, win: x.i === r.best, code: true }))),
+    el('p', 'mt-1 text-sm text-soft', 'The three closest of the 12 functions.'));
+  const note = unknownNote(r);
+  if (note) out.append(note);
+  out.append(el('p', 'mt-4 font-bold', 'The program it hands back'), pre, copy);
+}
+
+$('ask-code').oninput = e => { request = e.target.value; drawCode(); };
+chips($('ask-chips'), ['ask for a name and say hello', 'is the number even', 'count to ten', 'what time is it', 'xyzzy'], t => { request = t; drawCode(); });
+$('sample-function').textContent = CODE.find(c => c.name === 'addTwoNumbers').source;
+
+// ---------- chapter 7: which label is better? ----------
+
+const PAIRS = [
+  { about: 'For a function that counts the words in a sentence:', good: 'count how many words the user types', weak: 'countWords function using strings.Fields', why: 'The first one is how a person would ask. The second describes the code.' },
+  { about: 'For a function that says whether a number is even or odd:', good: 'check whether a number is even', weak: 'ask for a number and print the result', why: '"even" is the telling word. The other label fits several functions.' },
+  { about: 'The function already has the label "reverse the text the user types". Which new label adds more?', good: 'spell a word backwards', weak: 'reverse the text the user typed', why: 'New words give the model something new to match. Changing one letter adds almost nothing.' },
+];
+
+function drawPairs() {
+  $('pairs').replaceChildren(...PAIRS.map((pair, n) => {
+    const box = el('div');
+    box.append(el('p', 'font-bold', pair.about));
+    const verdict = el('p', 'mt-2');
+    verdict.setAttribute('aria-live', 'polite');
+    const options = n % 2 ? [pair.weak, pair.good] : [pair.good, pair.weak];
+    const row = el('div', 'mt-2 flex flex-col gap-2');
+    options.forEach(text => {
+      const b = button(text, 'btn justify-start text-left font-mono text-sm font-normal', () => {
+        row.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        verdict.replaceChildren(el('strong', '', text === pair.good ? 'Yes. ' : 'Not this one. '), pair.why);
+      });
+      row.append(b);
+    });
+    box.append(row, verdict);
+    return box;
+  }));
+}
+
+// ---------- chapter 8: the tuning lab ----------
+
+const LAB_TESTS = [
+  ['showDateAndTime', 'what time is it'],
+  ['checkEvenOrOdd', 'is 7 odd'],
+  ['printTriangle', 'star pyramid'],
+  ['printTimesTable', 'multiplication table'],
+  ['countWords', 'how many words are in a sentence'],
+  ['addTwoNumbers', 'calculator that adds'],
+  ['reverseText', 'flip a string around'],
+  ['echoUntilQuit', 'parrot program that repeats me'],
+];
+const sameWords = text => words(text).join(' ');
+let labAdded = [], labBefore = null;
+
+function labResults() {
+  const model = practice(newModel(CODE.map(c => [...c.labels, ...labAdded.filter(a => a.fn === c.name).map(a => a.text)])), ROUNDS);
+  return LAB_TESTS.map(([want, text]) => {
+    const r = ask(model, text);
+    const got = r.best < 0 ? '' : CODE[r.best].name;
+    return { want, text, got, ok: got === want };
+  });
+}
+
+function drawLab(note) {
+  const results = labResults();
+  const right = results.filter(r => r.ok).length;
+  const score = el('p', 'text-lg font-bold', `Score: ${right} of ${results.length}`);
+  if (labBefore !== null && labBefore !== right) score.append(el('span', 'font-normal text-soft', ` (it was ${labBefore})`));
+  labBefore = right;
+  const list = el('ul', 'mt-2 space-y-2');
+  list.style.listStyle = 'none';
+  list.style.paddingLeft = '0';
+  for (const r of results) {
+    const li = el('li', 'rounded-lg border px-3 py-2 ' + (r.ok ? 'border-line' : 'border-2 border-dashed border-control'));
+    const top = el('p', '');
+    top.style.marginTop = '0';
+    top.append(el('strong', '', r.ok ? '\u2713 Right: ' : '\u2717 Wrong: '), `"${r.text}"`);
+    const detail = el('p', 'text-sm text-soft');
+    detail.style.marginTop = '0';
+    detail.append(r.ok ? 'picks ' : (r.got ? 'picks ' : 'knows none of these words. It should pick '), el('span', 'font-mono', r.ok || !r.got ? r.want : r.got));
+    if (!r.ok && r.got) detail.append(', should pick ', el('span', 'font-mono', r.want));
+    li.append(top, detail);
+    list.append(li);
+  }
+  $('lab-tests').replaceChildren(score, list);
+  if (right === results.length) $('lab-tests').append(el('p', 'mt-3 font-bold', 'All eight pass. On your own computer, the next step would be to try new test requests.'));
+  $('lab-note').textContent = note || '';
+  $('lab-added').replaceChildren(...labAdded.map((a, i) => {
+    const row = el('p', 'flex items-center gap-2 text-sm');
+    row.append(el('span', 'min-w-0 flex-1', `Added to ${a.fn}: "${a.text}"`), button('Remove', 'btn min-h-9 px-3 py-1 text-sm', () => { labAdded.splice(i, 1); drawLab('Removed. Trained again.'); }));
+    return row;
+  }));
+}
+
+$('lab-fn').append(...CODE.map(c => new Option(c.name, c.name)));
+$('lab-fn').value = 'addTwoNumbers';
+$('lab-form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('lab-text').value.trim().replace(/\s+/g, ' ');
+  const fn = $('lab-fn').value;
+  if (!words(text).length) return void ($('lab-note').textContent = 'Type a label first.');
+  if (LAB_TESTS.some(t => sameWords(t[1]) === sameWords(text))) {
+    return void ($('lab-note').textContent = 'That is one of the test requests. Copying it would make the test pass without teaching the model anything new. Say it in different words.');
+  }
+  const owner = CODE.find(c => c.labels.some(l => sameWords(l) === sameWords(text))) || labAdded.find(a => sameWords(a.text) === sameWords(text));
+  if (owner) return void ($('lab-note').textContent = `That label already belongs to ${owner.name || owner.fn}. One label can only point to one function.`);
+  labAdded.push({ fn, text });
+  $('lab-text').value = '';
+  drawLab(`Added to ${fn} and trained again.`);
+};
+$('lab-reset').onclick = () => { labAdded = []; labBefore = null; drawLab('Back to the start.'); };
+
+// ---------- chapter 11: what is in the repo ----------
+
+const REPO = [
+  ['Start here', [
+    ['README.md', 'How to set up and use the sentence labeler. Every command, in one place.'],
+    ['TUTORIAL.md', 'A written walk-through: build the model, test it on your CPU, load it into llama.cpp and Ollama.'],
+    ['tutorial.html', 'This page.'],
+  ]],
+  ['The sentence labeler', [
+    ['training.txt', 'The training data: 15 sample sentences with their labels.'],
+    ['test.txt', 'Nine sentences the model is not trained on, for scoring it.'],
+    ['editor.html', 'A page for editing the training file and trying sentences.'],
+    ['main.go', 'The program: reads the file, trains, predicts.'],
+    ['gguf.go', 'Saves the model as a GGUF file and reads it back.'],
+    ['ollama.go', 'Writes the Ollama Modelfile and scores a model.'],
+    ['main_test.go, ollama_test.go', 'Automatic tests for the program.'],
+    ['go.mod', 'Tells Go this folder is one project.'],
+    ['model.gguf', 'The model trained from the sample sentences.'],
+    ['Modelfile', 'Tells Ollama how to load model.gguf.'],
+    ['setup, run, test, ollama-setup', 'Scripts that run each step. Files ending in .sh are for Mac and Linux. Files ending in .bat are for Windows.'],
+  ]],
+  ['The code writer, in code-training/', [
+    ['code-training/README.md', 'How to set up and use the code writer.'],
+    ['code-training/TUTORIAL.md', 'How full-size models learn to write code, with sources.'],
+    ['code-training/snippets.html', 'A page for editing functions and labels, with a labeling guide.'],
+    ['code-training/examples/functions.go', 'The training data: 12 sample functions with labels, tests and shared helpers.'],
+    ['code-training/requests.txt', 'Forty requests the model is not trained on, for scoring it.'],
+    ['code-training/main.go', 'The commands: train, write, run, chat, score.'],
+    ['code-training/matcher.go', 'Words vote: picks the function for a request.'],
+    ['code-training/code.go', 'Reads the functions and writes the programs.'],
+    ['code-training/check.go', 'Compiles and runs every program during training.'],
+    ['code-training/gguf.go', 'Saves the model as a GGUF file and reads it back.'],
+    ['code-training/ollama.go', "Compares Ollama's answers with the program's."],
+    ['code-training/main_test.go', 'Automatic tests for the program.'],
+    ['code-training/go.mod', 'Tells Go this folder is one project.'],
+    ['code-training/code-model.gguf', 'The model trained from the sample functions.'],
+    ['code-training/Modelfile', 'Tells Ollama how to load code-model.gguf.'],
+    ['setup, train, run, ollama-setup', 'Scripts for each step, as .sh and .bat, inside code-training/.'],
+  ]],
+];
+
+function repoMap() {
+  const wrap = el('div');
+  const intro = el('p', '');
+  if (REPO_URL) {
+    const link = el('a', '', REPO_URL.replace(/^https?:\/\//, ''));
+    link.href = REPO_URL;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    intro.append('The project lives on GitHub at ', link, '. These are its files.');
+  } else {
+    intro.append('The project is a folder of files, made to be kept in a GitHub repo. These are the files.');
+  }
+  wrap.append(intro);
+  REPO.forEach(([group, files], g) => {
+    const details = el('details', 'mt-3 rounded-lg border border-line bg-panel');
+    details.open = g === 0;
+    details.append(el('summary', 'cursor-pointer px-4 py-3 font-bold', `${group} (${files.length})`));
+    const list = el('dl', 'border-t border-line px-4 pb-3');
+    for (const [path, about] of files) {
+      const single = !path.includes(',');
+      const name = el(single ? 'a' : 'span', 'font-mono text-sm font-bold', path);
+      if (single) {
+        name.href = REPO_URL ? `${REPO_URL}/blob/${REPO_BRANCH}/${path}` : path;
+        name.target = '_blank';
+        name.rel = 'noopener';
+      }
+      const dt = el('dt', 'mt-3');
+      dt.append(name);
+      list.append(dt, el('dd', 'text-soft', about));
+    }
+    details.append(list);
+    wrap.append(details);
+  });
+  if (!REPO_URL) {
+    wrap.append(el('p', 'mt-3 text-sm text-soft', 'Page owner: to make the GitHub button open your repo, put its address in REPO_URL near the top of the script in this file.'));
+  }
+  return wrap;
+}
+
+// ---------- pop-ups ----------
+
+const pop = $('pop');
+let popNow = null;
+
+const dynamicPops = {
+  percent: percentSteps,
+  repo: () => ({ title: 'What is in the repo', steps: [{ title: 'What is in the repo', node: repoMap() }] }),
+  contents: () => {
+    const list = el('ol', 'divide-y divide-line');
+    list.style.listStyle = 'none';
+    list.style.paddingLeft = '0';
+    chapters.forEach((ch, i) => {
+      const li = el('li');
+      const b = button('', 'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-inset', () => { pop.close(); go(i, true); });
+      if (i === current) b.setAttribute('aria-current', 'true');
+      b.append(el('span', 'w-6 shrink-0 font-bold tabular-nums', String(i + 1)), el('span', 'min-w-0 flex-1 ' + (i === current ? 'font-bold' : ''), ch.dataset.title),
+        el('span', 'shrink-0 text-sm text-soft', i === current ? 'you are here' : visited.has(i) ? 'read' : ''));
+      li.append(b);
+      list.append(li);
+    });
+    return { title: 'Contents', steps: [{ title: 'Contents', node: list }] };
+  },
+  'refs-all': () => {
+    const node = el('div');
+    for (const id of ['refs-tools', 'refs-learn', 'refs-papers']) {
+      const tpl = $('pop-' + id);
+      node.append(el('h3', 'mt-5 text-lg font-bold first:mt-0', tpl.dataset.title), tpl.content.cloneNode(true));
+    }
+    return { title: 'All references', steps: [{ title: 'All references', node }] };
+  },
+};
+const popDone = { tour: () => enter(store.get('chapter', 0)) };
+
+function openPop(id) {
+  let spec;
+  if (dynamicPops[id]) spec = dynamicPops[id]();
+  else {
+    const tpl = $('pop-' + id);
+    if (!tpl) return;
+    const content = tpl.content.cloneNode(true);
+    const parts = [...content.querySelectorAll('[data-step]')];
+    if (parts.length) spec = { title: tpl.dataset.title, steps: parts.map(node => ({ title: node.dataset.step, node })), done: tpl.dataset.done };
+    else {
+      const node = el('div');
+      node.append(content);
+      spec = { title: tpl.dataset.title, steps: [{ title: tpl.dataset.title, node }] };
+    }
+  }
+  popNow = { ...spec, at: 0, id };
+  drawPop();
+  if (!pop.open) pop.showModal();
+  $('pop-title').focus();
+}
+
+function drawPop() {
+  const p = popNow, step = p.steps[p.at], last = p.at === p.steps.length - 1;
+  $('pop-title').textContent = step.title;
+  $('pop-body').replaceChildren(step.node);
+  mountWidgets(step.node);
+  $('pop-body').scrollTop = 0;
+  $('pop-foot').hidden = p.steps.length === 1 && !p.done;
+  $('pop-back').style.visibility = p.at === 0 ? 'hidden' : 'visible';
+  $('pop-count').textContent = p.steps.length > 1 ? `${p.at + 1} of ${p.steps.length}` : '';
+  $('pop-next').textContent = last ? (p.done || 'Done') : 'Next';
+}
+
+$('pop-close').onclick = () => pop.close();
+$('pop-back').onclick = () => { popNow.at--; drawPop(); $('pop-title').focus(); };
+$('pop-next').onclick = () => {
+  if (popNow.at < popNow.steps.length - 1) { popNow.at++; drawPop(); $('pop-title').focus(); return; }
+  const done = popDone[popNow.id];
+  pop.close();
+  if (done) done();
+};
+pop.addEventListener('click', e => { if (e.target === pop) pop.close(); });
+document.addEventListener('click', e => {
+  const opener = e.target.closest('[data-pop]');
+  if (opener) openPop(opener.dataset.pop);
+});
+
+// ---------- light and dark, Mac and Windows ----------
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  store.set('theme', theme);
+  syncChoices();
+}
+
+let os = store.get('os', /win/i.test(navigator.platform || '') ? 'win' : 'unix');
+
+function setOs(value) {
+  os = value;
+  store.set('os', value);
+  syncChoices();
+}
+
+function syncChoices() {
+  const theme = document.documentElement.dataset.theme;
+  document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeChoice === theme));
+  document.querySelectorAll('[data-os-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.osChoice === os));
+  document.querySelectorAll('[data-os]').forEach(node => { node.hidden = node.dataset.os !== os; });
+  const toggle = $('theme-toggle');
+  toggle.textContent = theme === 'dark' ? 'Light' : 'Dark';
+  toggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+}
+
+// Fills the placeholders for the light/dark and computer choices.
+function mountWidgets(root) {
+  root.querySelectorAll('[data-widget]').forEach(slot => {
+    if (slot.childElementCount) return;
+    const make = (attr, value, text, onPick) => {
+      const b = button(text, 'btn flex-1', () => onPick(value));
+      b.dataset[attr] = value;
+      return b;
+    };
+    slot.classList.add('flex', 'gap-2');
+    slot.setAttribute('role', 'group');
+    if (slot.dataset.widget === 'theme') {
+      slot.setAttribute('aria-label', 'Light or dark');
+      slot.append(make('themeChoice', 'light', 'Light', setTheme), make('themeChoice', 'dark', 'Dark', setTheme));
+    } else {
+      slot.setAttribute('aria-label', 'Your computer');
+      slot.append(make('osChoice', 'unix', 'Mac or Linux', setOs), make('osChoice', 'win', 'Windows', setOs));
+    }
+  });
+  syncChoices();
+}
+
+$('theme-toggle').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+// Boxes that can scroll sideways can be reached and scrolled with the keyboard.
+document.querySelectorAll('pre.cmd, main .overflow-x-auto').forEach(box => { box.tabIndex = 0; });
+
+// A Copy button under every block of commands.
+document.querySelectorAll('main pre.cmd').forEach(pre => {
+  if (pre.id === 'sample-function' || !pre.parentElement.matches('[data-os], section')) return;
+  if (!/^(bash|\.\\|cd|llama|ollama)/.test(pre.textContent)) return;
+  const copy = button('Copy', 'btn mt-2 min-h-9 px-3 py-1 text-sm', () => copyText(pre.textContent, copy));
+  pre.after(copy);
+});
+
+// ---------- chapters ----------
+
+const chapters = [...document.querySelectorAll('.chapter')];
+const visited = new Set(store.get('visited', []));
+let current = 0;
+
+function go(n, focus, replace) {
+  current = Math.max(0, Math.min(chapters.length - 1, n));
+  chapters.forEach((ch, i) => { ch.hidden = i !== current; });
+  visited.add(current);
+  store.set('visited', [...visited]);
+  store.set('chapter', current);
+
+  $('where').textContent = `${current + 1} of ${chapters.length}`;
+  $('progress').setAttribute('aria-valuemax', chapters.length);
+  $('progress').setAttribute('aria-valuenow', current + 1);
+  $('progress-fill').style.width = 100 * (current + 1) / chapters.length + '%';
+  $('back-btn').style.visibility = current === 0 ? 'hidden' : 'visible';
+  const next = chapters[current + 1];
+  $('next-btn').hidden = !next;
+  if (next) $('next-text').textContent = 'Next: ' + next.dataset.title;
+  document.title = `${current + 1}. ${chapters[current].dataset.title} \u2013 Tiny models tutorial`;
+
+  if (chapters[current].dataset.title === 'Certificate') drawCertificate();
+  if (location.hash !== '#' + (current + 1)) history[replace ? 'replaceState' : 'pushState'](null, '', '#' + (current + 1));
+  if (focus) {
+    window.scrollTo(0, 0);
+    chapters[current].querySelector('h2').focus({ preventScroll: true });
+  }
+}
+
+$('back-btn').onclick = () => go(current - 1, true);
+$('next-btn').onclick = () => go(current + 1, true);
+const hashChapter = () => { const m = /^#(\d+)$/.exec(location.hash); return m ? Number(m[1]) - 1 : null; };
+window.addEventListener('popstate', () => { const n = hashChapter(); if (n !== null && !$('app').hidden) go(n, true); });
+window.addEventListener('hashchange', () => { const n = hashChapter(); if (n !== null && n !== current && !$('app').hidden) go(n, true); });
+
+function enter(n, focus = true) {
+  $('welcome').hidden = true;
+  $('app').hidden = false;
+  store.set('seen', true);
+  go(n, focus, true);
+}
+
+$('start-btn').onclick = () => enter(store.get('chapter', 0));
+$('tour-btn').onclick = () => openPop('tour');
+$('welcome-again').onclick = () => {
+  $('app').hidden = true;
+  $('welcome').hidden = false;
+  window.scrollTo(0, 0);
+  $('start-btn').focus();
+};
+
+// The GitHub button opens the repo when its address is set, and the list of
+// files in chapter 11 when it is not.
+/* document.querySelectorAll('[data-github]').forEach(link => {
+  if (REPO_URL) {
+    link.href = REPO_URL;
+    link.target = '_blank';
+    link.rel = 'noopener';
+  } else {
+    link.onclick = e => { e.preventDefault(); openPop('repo'); };
+  }
+}); */
+
+// ---------- chapter 12: the quiz ----------
+
+// The first option of each question is the right one. They are shuffled on screen.
+// ch is the chapter that covers the question.
+const QUIZ = [
+  { ch: 2, q: 'What is training data?', options: ['Examples with the right answers, which the model learns from', 'The program that reads the model file and runs it on your computer', 'The answers the model gives after it has been trained', 'A faster kind of computer chip made for AI'], why: 'Training data is the set of examples, each with its right answer. The model sets its numbers by studying them.' },
+  { ch: 2, q: 'The sentence model gets a sentence in which every word is new to it. What does it answer?', options: ['unknown', 'The first label in the training file', 'A label picked at random', 'Nothing. It stops working'], why: 'With no known words, every total is 0. The model says "unknown" instead of guessing.' },
+  { ch: 3, q: 'A sentence has two known words. "great" has +2 points for positive and \u22121 for negative. "slow" has \u22121 for positive and +3 for negative. Which label wins?', options: ['negative, with 2 points against 1', 'positive, with 2 points against 1', 'positive, with 3 points against 2', 'It is a tie'], why: 'Positive: 2 + (\u22121) = 1. Negative: \u22121 + 3 = 2. The biggest total wins, so the answer is negative.' },
+  { ch: 4, q: 'How does the model get the points for each word?', options: ['It starts at zero and makes many small corrections while practicing on the examples', 'A person types in every number by hand, one word at a time, before training starts', 'It copies them from a bigger model that has already been trained on the internet', 'It looks each word up in a dictionary of positive and negative words'], why: 'All points start at 0. In each round the model guesses, compares, and nudges the points toward the right answers.' },
+  { ch: 4, q: 'A word shows up equally often in positive and negative examples. Where do its points end up?', options: ['Near zero, because the word does not help tell the labels apart', 'Very high for both labels, because the model has seen the word many times', 'High for whichever label was in the last example it practiced on', 'Nowhere. The word is removed from the training file'], why: 'The pushes from positive and negative examples cancel out. The model learns that this word does not help decide.' },
+  { ch: 5, q: 'In the code trainer, what is a label?', options: ['A request someone might type, written in a comment above a function', 'The name of the function, such as greetByName, which the model prints', 'The name of the file that the finished program is saved in', 'The text that the program prints on the screen when it runs'], why: 'A label line such as "// label: ask for a name and say hello" is a request that should produce that function.' },
+  { ch: 6, q: 'What are the "input:" and "output:" lines above a function for?', options: ['Training types the input into the program and checks that it prints the output', 'They are shown to the user as instructions each time the finished program starts', 'They tell the computer how much memory the program is allowed to use', 'They are notes for people, and the trainer skips over them'], why: 'They are a test. Training runs every program with its input lines and stops if the output lines do not appear.' },
+  { ch: 7, q: 'Which is the best label for a function that counts the words in a sentence?', options: ['count how many words the user types', 'countWords function using strings.Fields', 'ask for a number and print the result', 'do the thing'], why: 'A good label is a request in everyday words, and it contains the telling words: "count" and "words".' },
+  { ch: 8, q: 'A request on your test list picks the wrong function. What is the best fix?', options: ['Add a label that says the same thing in different words, then train again', 'Copy the test request into the labels word for word, then train again', 'Delete the request from the test list so that the score goes back up', 'Train again a few more times without changing any of the examples'], why: 'New wording teaches the model new words. Copying the test request only hides the problem, like handing out the answers before a class test.' },
+  { ch: 9, q: 'What does it mean to run a model locally?', options: ['It runs on your own computer, so your text stays with you and no one charges per request', 'It runs on a company\u2019s computers near you, and you pay for each hour that you use it', 'It runs only on a computer that has a costly graphics card built for AI work', 'It runs only while the computer is cut off from the internet and from other machines'], why: 'Locally means on your own machine. These models are small enough for an ordinary laptop.' },
+  { ch: 10, q: 'How do full-size models mainly learn to write code?', options: ['By reading huge amounts of code and learning to predict what comes next', 'Programmers write down a rule for every situation the model might meet', 'They memorize about a dozen functions and hand them back unchanged', 'They search the internet for a finished answer each time you ask'], why: 'They are given examples and a score, never the rules. Predicting the next token on enormous amounts of code is where most of the learning happens. Request and answer pairs and tests come after.' },
+  { ch: 6, q: 'What can the tiny code writer in this project not do?', options: ['Write a function that nobody gave it', 'Pick the function that best matches a request', 'Add the helper code a function needs', 'Say when it knows none of the words'], why: 'It picks from the functions it was given and hands them back unchanged. That is also why its programs have all passed their tests.' },
+];
+const NEEDED = Math.ceil(PASS_SHARE * QUIZ.length);
+let quiz = null;
+
+function shuffled(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function startQuiz() {
+  quiz = { at: 0, right: 0, answers: [], order: QUIZ.map(item => shuffled(item.options)) };
+  drawQuiz(true);
+}
+
+function drawQuiz(focus) {
+  const box = $('quiz');
+  if (!quiz) {
+    const best = store.get('best', null);
+    const intro = el('div');
+    intro.append(el('p', '', 'One question at a time. After each answer you see whether it was right, and why.'));
+    if (best !== null) intro.append(el('p', 'mt-2 text-soft', `Your best score so far: ${best} of ${QUIZ.length}.`));
+    intro.append(button(best === null ? 'Start the quiz' : 'Take the quiz again', 'btn btn-primary mt-4', startQuiz));
+    return box.replaceChildren(intro);
+  }
+  if (quiz.at >= QUIZ.length) return drawQuizResult();
+
+  const item = QUIZ[quiz.at];
+  const form = el('form');
+  const group = el('fieldset');
+  const legend = el('legend', 'mt-1 text-xl font-bold leading-snug', item.q);
+  legend.tabIndex = -1;
+  group.append(legend);
+  const picked = () => form.querySelector('input:checked');
+  quiz.order[quiz.at].forEach((text, i) => {
+    const label = el('label', 'mt-3 flex min-h-11 cursor-pointer flex-wrap items-start gap-x-3 gap-y-1 rounded-lg border border-control bg-panel px-3 py-3');
+    const radio = el('input', 'mt-1 h-5 w-5 shrink-0');
+    radio.type = 'radio';
+    radio.name = 'answer';
+    radio.value = text;
+    radio.style.accentColor = 'var(--accent)';
+    label.append(radio, el('span', 'min-w-0 flex-1 basis-48', text));
+    group.append(label);
+  });
+  const check = el('button', 'btn btn-primary mt-4', 'Check my answer');
+  const feedback = el('div', 'mt-4');
+  feedback.setAttribute('aria-live', 'polite');
+  form.append(el('p', 'text-sm text-soft', `Question ${quiz.at + 1} of ${QUIZ.length}`), group, check, feedback);
+  form.onsubmit = e => {
+    e.preventDefault();
+    const choice = picked();
+    if (!choice) return void feedback.replaceChildren(el('p', '', 'Pick an answer first.'));
+    const ok = choice.value === item.options[0];
+    quiz.right += ok ? 1 : 0;
+    quiz.answers.push({ ok, given: choice.value });
+    form.querySelectorAll('input').forEach(r => { r.disabled = true; });
+    form.querySelectorAll('label').forEach(l => {
+      const value = l.querySelector('input').value;
+      if (value === item.options[0]) { l.classList.replace('border-control', 'border-accent'); l.classList.add('border-2', 'bg-tint'); l.append(el('strong', 'ml-auto shrink-0', '\u2713 Right answer')); }
+      else if (value === choice.value) { l.classList.add('border-2', 'border-dashed'); l.append(el('strong', 'ml-auto shrink-0', '\u2717 Your answer')); }
+    });
+    check.remove();
+    const verdict = el('p', 'text-lg font-bold', ok ? '\u2713 Correct.' : '\u2717 Not quite.');
+    const next = button(quiz.at === QUIZ.length - 1 ? 'See my result' : 'Next question', 'btn btn-primary mt-4', () => { quiz.at++; drawQuiz(true); });
+    feedback.replaceChildren(verdict, el('p', 'mt-2', item.why), next);
+    next.focus();
+  };
+  box.replaceChildren(form);
+  if (focus) legend.focus({ preventScroll: true });
+}
+
+function drawQuizResult() {
+  const box = $('quiz'), score = quiz.right, passed = score >= NEEDED;
+  store.set('best', Math.max(score, store.get('best', 0) || 0));
+  if (passed && !(store.get('passed', null) && store.get('passed').score >= score)) {
+    store.set('passed', { score, total: QUIZ.length, date: new Date().toISOString() });
+  }
+  const title = el('h3', 'text-2xl font-bold', `You got ${score} of ${QUIZ.length} right. That is ${percent(score / QUIZ.length)}.`);
+  title.style.marginTop = '0';
+  title.tabIndex = -1;
+  const out = el('div');
+  out.append(title);
+  if (passed) {
+    out.append(el('p', 'mt-3', 'You passed. Your certificate is ready.'),
+      button('Get my certificate', 'btn btn-primary mt-4', () => go(chapters.length - 1, true)));
+  } else {
+    out.append(el('p', 'mt-3', `You need ${NEEDED} or more for the certificate. Look at the ones you missed, read those chapters again, and have another go.`));
+  }
+  const review = el('ol', 'mt-6 space-y-3');
+  QUIZ.forEach((item, i) => {
+    const li = el('li');
+    li.append(el('strong', '', (quiz.answers[i].ok ? '\u2713 ' : '\u2717 ') + item.q));
+    if (!quiz.answers[i].ok) {
+      const link = el('a', '', 'chapter ' + item.ch);
+      link.href = '#' + item.ch;
+      const more = el('p', 'text-soft', `Right answer: ${item.options[0]}. See `);
+      more.append(link, '.');
+      li.append(more);
+    }
+    review.append(li);
+  });
+  out.append(review, button('Take the quiz again', 'btn mt-6', startQuiz));
+  box.replaceChildren(out);
+  title.focus({ preventScroll: true });
+}
+
+// ---------- chapter 13: the certificate ----------
+
+const TUTORIAL_NAME = 'Teach a tiny model and run it on your own computer';
+
+function certificateSheet(name, pass) {
+  const date = new Date(pass.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  const sheet = el('div', 'cert');
+  const inner = el('div', 'cert-inner');
+  const body = el('p', 'cert-body');
+  body.append('completed the tutorial ', el('strong', '', TUTORIAL_NAME), ` and passed its quiz with ${pass.score} of ${pass.total} answers correct.`);
+  const row = el('div', 'cert-row');
+  row.append(el('span', '', date), el('span', '', 'txt2gguf tutorial'));
+  // A long name is set smaller, so it stays on one line.
+  const nameLine = el('p', 'cert-name', name || 'Your name');
+  if (name.length > 24) nameLine.style.fontSize = Math.max(2.6, 6 * 24 / name.length) + 'cqw';
+  inner.append(el('p', 'cert-title', 'Certificate of completion'), el('p', 'cert-small', 'This certifies that'),
+    nameLine, body, row,
+    el('p', 'cert-note', 'A self-study certificate. It is not an accredited qualification.'));
+  sheet.append(inner);
+  return { sheet, date };
+}
+
+// Draws the same certificate on a canvas, for saving as a picture.
+function certificateImage(name, pass, date) {
+  const W = 2000, H = Math.round(W * 210 / 297), canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext('2d');
+  const font = (px, bold) => `${bold ? '700' : '400'} ${px}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, W, H);
+  c.strokeStyle = '#0f4a96';
+  c.lineWidth = 18;
+  c.strokeRect(9, 9, W - 18, H - 18);
+  c.strokeStyle = '#84b9f3';
+  c.lineWidth = 5;
+  c.strokeRect(46, 46, W - 92, H - 92);
+  c.textAlign = 'center';
+
+  const wrap = (text, px, bold, maxWidth) => {
+    c.font = font(px, bold);
+    const lines = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const trial = line ? line + ' ' + word : word;
+      if (c.measureText(trial).width > maxWidth && line) { lines.push(line); line = word; } else line = trial;
+    }
+    lines.push(line);
+    return lines;
+  };
+  let y = 330;
+  c.fillStyle = '#0f4a96';
+  c.font = font(104, true);
+  c.fillText('Certificate of completion', W / 2, y);
+  y += 110;
+  c.fillStyle = '#44546a';
+  c.font = font(42, false);
+  c.fillText('This certifies that', W / 2, y);
+  y += 150;
+  c.fillStyle = '#0e1b2e';
+  let size = 120;
+  c.font = font(size, true);
+  while (c.measureText(name).width > W - 400 && size > 48) c.font = font(size -= 6, true);
+  c.fillText(name, W / 2, y);
+  y += 44;
+  c.fillRect(280, y, W - 560, 5);
+  y += 110;
+  const body = `completed the tutorial ${TUTORIAL_NAME} and passed its quiz with ${pass.score} of ${pass.total} answers correct.`;
+  for (const line of wrap(body, 46, false, W - 520)) { c.font = font(46, false); c.fillText(line, W / 2, y); y += 68; }
+  c.font = font(40, false);
+  c.textAlign = 'left';
+  c.fillText(date, 280, H - 210);
+  c.textAlign = 'right';
+  c.fillText('txt2gguf tutorial', W - 280, H - 210);
+  c.textAlign = 'center';
+  c.fillStyle = '#44546a';
+  c.font = font(30, false);
+  c.fillText('A self-study certificate. It is not an accredited qualification.', W / 2, H - 120);
+  return canvas;
+}
+
+function drawCertificate() {
+  const box = $('certificate'), pass = store.get('passed', null);
+  if (!pass) {
+    box.replaceChildren(
+      el('p', 'lead', 'Your certificate unlocks when you score 75% or more in the quiz.'),
+      button('Go to the quiz', 'btn btn-primary mt-4', () => go(chapters.length - 2, true)));
+    return;
+  }
+  const lead = el('p', 'lead', `You passed the quiz with ${pass.score} of ${pass.total}. Type your name, then print or save your certificate.`);
+  const label = el('label', 'mt-6 block font-bold', 'Your name');
+  label.htmlFor = 'cert-name-input';
+  const input = el('input', 'field mt-1');
+  input.id = 'cert-name-input';
+  input.maxLength = 60;
+  input.autocomplete = 'name';
+  input.value = store.get('name', '');
+  const preview = el('div', 'mt-6 overflow-hidden rounded-lg border border-line');
+  const note = el('p', 'mt-3 text-soft');
+  note.setAttribute('aria-live', 'polite');
+  let shown;
+  const redraw = () => {
+    shown = certificateSheet(input.value.trim(), pass);
+    preview.replaceChildren(shown.sheet);
+  };
+  const needName = () => {
+    if (input.value.trim()) return false;
+    note.textContent = 'Type your name first.';
+    input.focus();
+    return true;
+  };
+  input.oninput = () => { store.set('name', input.value); note.textContent = ''; redraw(); };
+
+  const print = button('Print or save as PDF', 'btn btn-primary', () => {
+    if (needName()) return;
+    const page = el('style');
+    page.textContent = '@page { size: A4 landscape; margin: 10mm; }';
+    document.head.append(page);
+    $('print-root').replaceChildren(certificateSheet(input.value.trim(), pass).sheet);
+    document.body.classList.add('print-cert');
+    const clean = () => { document.body.classList.remove('print-cert'); page.remove(); window.removeEventListener('afterprint', clean); };
+    window.addEventListener('afterprint', clean);
+    window.print();
+  });
+  const save = button('Download as a picture', 'btn', async () => {
+    if (needName()) return;
+    try { await document.fonts.ready; } catch (e) { /* draw with the fallback font */ }
+    certificateImage(input.value.trim(), pass, shown.date).toBlob(blob => {
+      const link = el('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'certificate.png';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      note.textContent = 'Saved as certificate.png. Check your Downloads folder.';
+    }, 'image/png');
+  });
+  const actions = el('div', 'mt-4 flex flex-wrap gap-2');
+  actions.append(print, save);
+  box.replaceChildren(lead, label, input, preview, actions, note,
+    el('p', 'mt-3 text-sm text-soft', 'In the print window, choose "Save as PDF" as the printer to keep a file. Your name stays in this browser and is not sent anywhere.'));
+  redraw();
+}
+
+// ---------- start ----------
+
+function welcomeFigure() {
+  const fig = $('welcome-figure');
+  const a = ask(labeler, 'It broke and I want a refund'), b = ask(coder, 'ask for a name and say hello');
+  const row = (typed, answer) => {
+    const p = el('p', 'leading-7');
+    p.append(el('span', 'text-soft', 'You type: '), el('span', 'font-mono text-sm', typed), el('br'),
+      el('span', 'text-soft', 'It answers: '), el('strong', '', answer));
+    return p;
+  };
+  fig.append(el('p', 'font-bold', 'What you will build'),
+    row('It broke and I want a refund', LABELS[a.best]),
+    row('ask for a name and say hello', `a working program built around ${CODE[b.best].name}`));
+  fig.lastChild.classList.add('mt-3');
+}
+
+welcomeFigure();
+mountWidgets(document);
+drawSentence();
+resetToy();
+drawCode();
+drawPairs();
+drawLab();
+drawQuiz(false);
+$('repo-here').append(repoMap());
+
+const startAt = hashChapter();
+if (startAt !== null) enter(startAt, false);
+else if (store.get('seen', false)) enter(store.get('chapter', 0), false);
+</script>
+</body>
+</html>
