@@ -57,7 +57,7 @@ func main() {
   txt2gguf train <training.txt> <model.gguf>
   txt2gguf predict <model.gguf> "sentence"
   txt2gguf modelfile <training.txt> <Modelfile> <model.gguf or base model>
-  txt2gguf score <ollama model> <labeled.txt>`)
+  txt2gguf score <model.gguf or ollama model> <labeled.txt>`)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)

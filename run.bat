@@ -2,6 +2,7 @@
 rem run.bat                                   train on training.txt, then type sentences
 rem run.bat train   [training.txt] [model.gguf]
 rem run.bat predict "sentence"     [model.gguf]
+rem run.bat score   [test.txt]     [model.gguf]     how many test sentences get the right label
 setlocal
 cd /d "%~dp0"
 set "PATH=%PATH%;%ProgramFiles%\Go\bin"
@@ -17,10 +18,20 @@ if errorlevel 1 goto fail
 if "%~1"=="" goto interactive
 if /i "%~1"=="train" goto train
 if /i "%~1"=="predict" goto predict
+if /i "%~1"=="score" goto score
 :usage
 echo Usage: run.bat train [text file] [gguf file]
 echo        run.bat predict "sentence" [gguf file]
+echo        run.bat score [test file] [gguf file]
 exit /b 1
+
+:score
+set "IN=%~2"
+set "OUT=%~3"
+if not defined IN set "IN=test.txt"
+if not defined OUT set "OUT=model.gguf"
+txt2gguf.exe score "%OUT%" "%IN%"
+exit /b %errorlevel%
 
 :train
 set "IN=%~2"

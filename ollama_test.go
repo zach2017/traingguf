@@ -85,3 +85,19 @@ func TestGGUFBase(t *testing.T) {
 		t.Errorf("Modelfile does not load the model:\n%s", text)
 	}
 }
+
+// A .gguf name is scored by this program, with no Ollama involved.
+func TestScoreModelFile(t *testing.T) {
+	dir := t.TempDir()
+	m := newModel([]string{"bad", "good"}, []string{"broke", "great"})
+	m.train([]example{{0, []int{0}}, {1, []int{1}}})
+	model, labeled := filepath.Join(dir, "m.gguf"), filepath.Join(dir, "test.txt")
+	os.WriteFile(model, m.encode(), 0o644)
+	os.WriteFile(labeled, []byte("good\tIt works great!\nbad\tit BROKE\nbad\tzzz\n"), 0o644)
+	if err := runScore("http://127.0.0.1:1", model, labeled); err != nil {
+		t.Fatal(err)
+	}
+	if err := runScore("", filepath.Join(dir, "missing.gguf"), labeled); err == nil {
+		t.Error("expected an error for a missing model file")
+	}
+}

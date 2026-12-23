@@ -1,6 +1,4 @@
 # label<TAB>sentence
-positive	eating now is good
-food	eating now is good
 positive	I love this product, it works great
 positive	The service was fast and friendly
 positive	Best purchase I have made all year

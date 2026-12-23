@@ -1,0 +1,42 @@
+# Requests the model was NOT trained on, used to score it.
+# Each line: function name<TAB>request
+sayHello	write hello world
+sayHello	print a hello message
+countToTen	list the numbers 1 to 10
+countToTen	counting up to ten
+printTriangle	make a triangle out of stars
+printTriangle	star pyramid
+showDateAndTime	tell me the date today
+showDateAndTime	what time is it
+greetByName	get the user's name then greet them
+greetByName	say hello to the person using their name
+addTwoNumbers	add up two numbers
+addTwoNumbers	enter two values and print the total
+printTimesTable	multiplication table
+printTimesTable	times table for the number I type
+checkEvenOrOdd	is it an even number
+checkEvenOrOdd	find out if a number is odd or even
+reverseText	print the word in reverse
+reverseText	turn some text backwards
+countWords	how many words are in a sentence
+countWords	count the words in a line
+convertCelsius	celsius to fahrenheit converter
+convertCelsius	convert a temperature
+echoUntilQuit	echo what I type
+echoUntilQuit	keep repeating lines until quit
+sayHello	greeting program
+countToTen	numbers from one through ten
+printTriangle	draw stars in a triangle shape
+showDateAndTime	show the clock
+showDateAndTime	which day is it today
+greetByName	ask the user their name
+addTwoNumbers	calculator that adds
+addTwoNumbers	sum up a pair of numbers
+printTimesTable	show me the 5 times table
+checkEvenOrOdd	even or odd checker
+checkEvenOrOdd	is 7 odd
+reverseText	flip a string around
+countWords	number of words in my text
+convertCelsius	what is 20 celsius in fahrenheit
+echoUntilQuit	parrot program that repeats me
+echoUntilQuit	loop that reads input until quit

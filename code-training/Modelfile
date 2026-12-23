@@ -1,0 +1,8 @@
+# Loads the code writer that train made from examples/functions.go.
+# After training again, run "ollama create" again to pick up the changes.
+FROM ./code-model.gguf
+
+# Always pick the best-matching function (0 = no randomness).
+PARAMETER temperature 0
+# The model answers with one stored program and then stops, so a small limit is enough.
+PARAMETER num_predict 8

@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Function snippets for the code writer</title>
+<!-- Tailwind CSS. Needs an internet connection; without it the page still works, unstyled. -->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style>
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; tab-size: 4; }
+</style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+<main class="mx-auto max-w-6xl px-4 py-8">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div class="max-w-2xl">
+      <h1 class="text-2xl font-semibold tracking-tight">Function snippets</h1>
+      <p class="mt-1 text-sm text-slate-600">The examples that teach the code writer. Each one is a Go function plus the requests that should produce it. Edit them here, export <span class="code">functions.go</span>, then train. Nothing is uploaded.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <input id="file" type="file" accept=".go,text/plain" class="hidden">
+      <button id="importBtn" type="button" class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Import file</button>
+      <button id="sampleBtn" type="button" class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Load sample</button>
+      <button id="exportBtn" type="button" class="rounded bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">Export file</button>
+    </div>
+  </header>
+
+  <p id="status" role="status" class="mt-4 hidden whitespace-pre-line rounded px-3 py-2 text-sm"></p>
+
+  <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-4">
+    <nav aria-label="Functions" class="min-w-0">
+      <div class="flex items-baseline justify-between">
+        <h2 class="font-semibold">Functions</h2>
+        <span id="count" class="text-sm text-slate-600"></span>
+      </div>
+      <ul id="list" class="mt-2 max-h-72 overflow-y-auto border-t border-slate-200 lg:max-h-none lg:overflow-visible"></ul>
+      <button id="addBtn" type="button" class="mt-3 w-full rounded border border-dashed border-slate-400 px-3 py-2 text-sm font-medium hover:bg-white">Add a function</button>
+      <ul id="problems" class="mt-4 space-y-2 text-sm"></ul>
+    </nav>
+
+    <section aria-label="Selected function" class="min-w-0 lg:col-span-3">
+      <div class="overflow-hidden rounded-md border border-slate-300 bg-white">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-100 px-4 py-2 text-sm">
+          <span class="code min-w-0 truncate text-slate-600">examples/functions.go</span>
+          <button id="deleteBtn" type="button" class="shrink-0 whitespace-nowrap rounded px-2 py-1 text-slate-600 hover:bg-white hover:text-red-700">Delete this function</button>
+        </div>
+        <div id="editor" class="p-4"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2">
+    <section class="min-w-0">
+      <h2 class="text-lg font-semibold">Try a request</h2>
+      <p class="mt-1 text-sm text-slate-600">Trains on the examples in this page, the same way <span class="code">train</span> does, and shows the program you would get. Add a step to put a second function in the same program.</p>
+      <form id="tryForm" class="mt-3">
+        <div id="steps" class="space-y-2"></div>
+        <div class="mt-2 flex gap-2">
+          <button class="rounded bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">Write the program</button>
+          <button id="stepBtn" type="button" class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Add a step</button>
+        </div>
+      </form>
+      <div id="tryResult" aria-live="polite" class="mt-4 text-sm"></div>
+    </section>
+
+    <section class="min-w-0">
+      <h2 class="text-lg font-semibold">Check the labels</h2>
+      <p class="mt-1 text-sm text-slate-600">Trains, then asks the model for every label. A label that picks another function is too close to that function's labels.</p>
+      <button id="checkBtn" type="button" class="mt-3 rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Check the labels</button>
+      <div id="checkResult" aria-live="polite" class="mt-4 space-y-2 text-sm"></div>
+    </section>
+  </div>
+
+  <article class="mt-14 max-w-3xl border-t border-slate-300 pt-8">
+    <h2 class="text-xl font-semibold tracking-tight">How to label a function</h2>
+    <p class="mt-3 leading-7 text-slate-700">A label is a request someone might type. The model does not understand the request. It counts words: every word in a label votes for that label's function, and the function with the most votes wins. Good labels give each function words of its own.</p>
+
+    <h3 class="mt-8 font-semibold">Write labels the way people ask</h3>
+    <p class="mt-1 leading-7 text-slate-700">Describe what the person wants to see happen, starting with a verb. Leave out how the code does it.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">// label: ask for a name and say hello</pre>
+    <pre class="code mt-1 overflow-x-auto border-l-2 border-red-400 bg-white px-3 py-2 text-[13px] leading-6 text-slate-500"><s>// label: greetByName function with bufio reader</s>   names the code, not the wish</pre>
+
+    <h3 class="mt-8 font-semibold">Say it several ways</h3>
+    <p class="mt-1 leading-7 text-slate-700">Give each function four to six labels. Change the verb (print, show, display), the noun, and the word forms. The model only matches exact words, so <span class="code">number</span> and <span class="code">numbers</span> are two different words to it, and so are <span class="code">reverse</span> and <span class="code">backwards</span>.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">// label: ask for a word and print it backwards
+// label: reverse the text the user types
+// label: read a sentence and show it in reverse
+// label: spell a word backwards</pre>
+
+    <h3 class="mt-8 font-semibold">Put the telling word in most labels</h3>
+    <p class="mt-1 leading-7 text-slate-700">Every function needs words its neighbours do not have: <span class="code">sum</span>, <span class="code">even</span>, <span class="code">celsius</span>. A label made only of shared words could belong to several functions.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-red-400 bg-white px-3 py-2 text-[13px] leading-6 text-slate-500"><s>// label: ask for a number and print the result</s>   fits several of the sample functions</pre>
+
+    <h3 class="mt-8 font-semibold">One label, one function</h3>
+    <p class="mt-1 leading-7 text-slate-700">Training refuses the same label on two functions. Labels that are nearly the same are allowed but pull against each other. <em>Check the labels</em> on this page lists the ones that pick the wrong function.</p>
+
+    <h3 class="mt-8 font-semibold">Keep labels short and the counts even</h3>
+    <p class="mt-1 leading-7 text-slate-700">Three to ten words is enough. Every extra word is one more vote, often for the wrong function. Give the functions a similar number of labels, because a function with twelve labels outvotes one with three on every word they share.</p>
+
+    <h3 class="mt-8 font-semibold">One job per function</h3>
+    <p class="mt-1 leading-7 text-slate-700">Name the function for its job, verb first, as in <span class="code">countWords</span>, and start its comment with that name. Write it as <span class="code">func name()</span> with nothing in the brackets: it asks the user for what it needs. Shared code, such as reading a line from the keyboard, belongs in the base helpers.</p>
+
+    <h3 class="mt-8 font-semibold">Give every function a check</h3>
+    <p class="mt-1 leading-7 text-slate-700">Training runs each program before it accepts it. The <span class="code">input:</span> lines are typed in, one per line, and each <span class="code">output:</span> line must then appear in what the program prints, in order. When the output changes from run to run, such as a date, check the part that stays the same.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">// input: 3
+// input: 4
+// output: 3 + 4 = 7</pre>
+
+    <h3 class="mt-8 font-semibold">Test with requests you did not train on</h3>
+    <p class="mt-1 leading-7 text-slate-700">Keep a list of requests in <span class="code">requests.txt</span> that are not labels, and look at the score after every change. When a request fails, add a label that says it differently. Copying the test request into the labels makes the score look better without making the model better.</p>
+
+    <h3 class="mt-8 font-semibold">Nothing private</h3>
+    <p class="mt-1 leading-7 text-slate-700">Labels and code are stored inside the model file as plain text. Anyone who has the file can read them.</p>
+
+    <h3 class="mt-8 font-semibold">What labels cannot fix</h3>
+    <p class="mt-1 leading-7 text-slate-700">The model always answers with one of your functions, unchanged. It ignores word order and any word it has not seen, and it cannot use details from the request: "count to 20" still gives the function that counts to ten. For how full-size models get past these limits, read <span class="code">TUTORIAL.md</span> in this folder.</p>
+  </article>
+</main>
+
+<script id="core">
+// Everything below follows the Go program, so a request tried here gets the
+// same function there and in Ollama.
+
+// ---------- the matcher (matcher.go) ----------
+
+const EPOCHS = 200, LEARN_RATE = 0.5, L2 = 1e-4;
+const SPACE = /\s/u, DROPPED = /\p{C}/u, PUNCT = /\p{P}/u, SYMBOL = /\p{S}/u;
+const CJK = /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF\u{20000}-\u{2A6DF}\u{2A700}-\u{2B73F}\u{2B740}-\u{2B81F}\u{2B920}-\u{2CEAF}\u{2F800}-\u{2FA1F}]/u;
+
+// Lowercase words. Each punctuation mark, ASCII symbol and CJK character is a
+// word of its own.
+function words(s) {
+  const out = [];
+  let cur = '';
+  const flush = () => { if (cur) out.push(cur); cur = ''; };
+  for (const ch of s) {
+    if (SPACE.test(ch)) flush();
+    else if (ch === '\ufffd' || DROPPED.test(ch)) continue;
+    else if (PUNCT.test(ch) || (ch < '\x7f' && SYMBOL.test(ch)) || CJK.test(ch)) { flush(); out.push(ch); }
+    else cur += ch.toLowerCase();
+  }
+  flush();
+  return out;
+}
+
+function probabilities(m, feats) {
+  const x = 1 / Math.sqrt(Math.max(feats.length, 1));
+  const p = [];
+  for (let c = 0; c < m.classes; c++) {
+    let sum = 0;
+    for (const f of feats) sum += m.weights[c * m.index.size + f] * x;
+    p.push(sum);
+  }
+  const hi = Math.max(...p);
+  let total = 0;
+  for (let c = 0; c < p.length; c++) total += p[c] = Math.exp(p[c] - hi);
+  return p.map(v => v / total);
+}
+
+// labelSets is one list of labels per function.
+function trainMatcher(labelSets) {
+  const index = new Map();
+  const data = [];
+  labelSets.forEach((labels, c) => labels.forEach(label => {
+    const feats = words(label).map(w => index.get(w) ?? index.set(w, index.size).get(w));
+    data.push({ c, feats });
+  }));
+  const m = { index, classes: labelSets.length, weights: new Float32Array(labelSets.length * index.size) };
+
+  // Fixed seed, so the same examples always give the same model.
+  let seed = 1;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const order = data.map((_, i) => i);
+  for (let e = 0; e < EPOCHS; e++) {
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    for (const i of order) {
+      const ex = data[i];
+      const x = 1 / Math.sqrt(ex.feats.length);
+      probabilities(m, ex.feats).forEach((p, c) => {
+        const grad = c === ex.c ? p - 1 : p;
+        for (const f of ex.feats) {
+          const k = c * index.size + f;
+          m.weights[k] = m.weights[k] - LEARN_RATE * (grad * x + L2 * m.weights[k]);
+        }
+      });
+    }
+  }
+  return m;
+}
+
+// Returns the best function and every function's share, or null when no word
+// of the request is known.
+function pick(m, request) {
+  const feats = words(request).filter(w => m.index.has(w)).map(w => m.index.get(w));
+  if (!feats.length) return null;
+  const p = probabilities(m, feats);
+  return { best: p.indexOf(Math.max(...p)), p };
+}
+
+// ---------- reading Go source (code.go) ----------
+
+// Packages that can be used without adding them by hand.
+const STANDARD = {
+  bufio: '"bufio"', bytes: '"bytes"', errors: '"errors"', fmt: '"fmt"', math: '"math"', os: '"os"',
+  rand: '"math/rand"', slices: '"slices"', sort: '"sort"', strconv: '"strconv"', strings: '"strings"',
+  time: '"time"', unicode: '"unicode"', utf8: '"unicode/utf8"',
+};
+
+// blank replaces comments and the contents of strings with spaces, keeping
+// every line break, and reports which lines start outside of them.
+function blank(text) {
+  let out = '', state = '';
+  const plainStart = [true];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], two = text.substr(i, 2);
+    if (ch === '\n') {
+      if (state !== '/*' && state !== '`') state = '';
+      out += '\n';
+      plainStart.push(state === '');
+    } else if (state === '') {
+      if (two === '//' || two === '/*') { state = two; out += '  '; i++; }
+      else { if (ch === '"' || ch === '`' || ch === "'") state = ch; out += ch; }
+    } else if (state === '//') out += ' ';
+    else if (state === '/*') {
+      if (two === '*/') { state = ''; out += '  '; i++; } else out += ' ';
+    } else if (ch === state) { state = ''; out += ch; }
+    else if (ch === '\\' && state !== '`' && text[i + 1] !== '\n' && i + 1 < text.length) { out += '  '; i++; }
+    else out += ' ';
+  }
+  return { bare: out, plainStart };
+}
+
+function namesOf(kind, bareLines) {
+  const list = s => s.split(',').map(n => n.trim());
+  if (kind === 'func') {
+    const m = /^func\s+([A-Za-z_]\w*)/.exec(bareLines[0]);
+    return m ? [m[1]] : [];
+  }
+  if (/^\w+\s*\($/.test(bareLines[0].trim())) { // a group: var ( ... )
+    return bareLines.slice(1, -1).flatMap(l => {
+      const m = /^\t([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)/.exec(l);
+      return m ? list(m[1]) : [];
+    });
+  }
+  const m = /^\w+\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)/.exec(bareLines[0]);
+  return m ? list(m[1]) : [];
+}
+
+// parseDecls splits Go source into its top-level declarations, each with the
+// comment directly above it. It expects gofmt-style code: a declaration
+// starts at the left edge and a longer one ends with } or ) at the left edge.
+function parseDecls(text) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const { bare, plainStart } = blank(lines.join('\n'));
+  const bareLines = bare.split('\n');
+  const decls = [], imports = [], problems = [];
+  const addImport = spec => {
+    const m = /^(?:([A-Za-z_.]\w*)\s+)?"([^"]+)"/.exec(spec.trim());
+    if (m) imports.push([m[1] || m[2].slice(m[2].lastIndexOf('/') + 1), (m[1] ? m[1] + ' ' : '') + '"' + m[2] + '"']);
+  };
+  let doc = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], b = bareLines[i].trimEnd();
+    if (!plainStart[i]) continue;
+    if (line.startsWith('//')) { doc.push(line.trimEnd()); continue; }
+    if (b.trim() === '' || /^package\b/.test(b)) { doc = []; continue; }
+    const m = /^(func|var|const|type|import)\b/.exec(b);
+    if (!m) { problems.push(`Line ${i + 1}: expected func, var, const or type at the start of the line`); doc = []; continue; }
+    let end = i;
+    if ((b.match(/[{(]/g) || []).length > (b.match(/[})]/g) || []).length) {
+      for (end = i + 1; end < lines.length && !(plainStart[end] && /^[})]/.test(bareLines[end])); end++);
+      if (end === lines.length) { problems.push(`Line ${i + 1}: this ${m[1]} is never closed`); end--; }
+    }
+    while (end + 1 < lines.length && !plainStart[end + 1]) end++; // a raw string or comment that runs on
+    if (m[1] === 'import') {
+      if (end === i) addImport(line.slice(6)); else lines.slice(i + 1, end).forEach(addImport);
+    } else {
+      decls.push({ kind: m[1], line: i + 1, doc, body: lines.slice(i, end + 1).map(l => l.trimEnd()), names: namesOf(m[1], bareLines.slice(i, end + 1)) });
+    }
+    doc = [];
+    i = end;
+  }
+  return { decls, imports, problems };
+}
+
+// splitDoc separates a comment into the lines to keep in programs and the
+// values of its label, input and output lines.
+function splitDoc(doc) {
+  const isBlank = l => l.trim() === '//';
+  const kept = [], labels = [], input = [], output = [];
+  for (const line of doc) {
+    const body = line.replace(/^\/\//, '').trim();
+    const at = body.indexOf(':');
+    const key = body.slice(0, Math.max(at, 0)), value = body.slice(at + 1).trim();
+    if (at >= 0 && key === 'label') labels.push(value);
+    else if (at >= 0 && key === 'input') input.push(value);
+    else if (at >= 0 && key === 'output') output.push(value);
+    else if (isBlank(line) && (!kept.length || isBlank(kept[kept.length - 1]))) continue;
+    else kept.push(line);
+  }
+  while (kept.length && isBlank(kept[kept.length - 1])) kept.pop();
+  return { kept, labels, input, output };
+}
+
+// parseFile reads an examples file into base helpers and labeled functions.
+function parseFile(text) {
+  const { decls, imports, problems } = parseDecls(text);
+  const helpers = [], examples = [];
+  for (const d of decls) {
+    const { kept, labels, input, output } = splitDoc(d.doc);
+    if (d.kind === 'func' && labels.length) examples.push({ code: [...kept, ...d.body].join('\n'), labels, input, output });
+    else helpers.push([...d.doc, ...d.body].join('\n'));
+  }
+  return { helpers: helpers.join('\n\n'), examples, imports, problems };
+}
+
+// inspect checks the code of one example and finds its function name.
+function inspect(code) {
+  const { decls, problems } = parseDecls(code);
+  if (problems.length || decls.length !== 1 || decls[0].kind !== 'func') {
+    return { name: '', problem: 'The code must be one function, with its comment directly above it.' };
+  }
+  const name = decls[0].names[0] || '';
+  const head = blank(decls[0].body.join('\n')).bare.split('\n')[0];
+  if (!/^func\s+[A-Za-z_]\w*\s*\(\s*\)\s*\{/.test(head)) {
+    return { name, problem: 'Write the first line as func name() { with nothing in the brackets and no result, because main calls it that way.' };
+  }
+  if (name === 'main' || name === 'init') return { name, problem: `Choose another name than ${name}; the program's main is written for you.` };
+  return { name, problem: '' };
+}
+
+// The key that decides whether two labels are the same label.
+const labelKey = label => words(label).join(' ');
+
+// usableLabels drops empty labels and repeats within one function.
+function usableLabels(labels) {
+  const seen = new Set();
+  return labels.filter(l => labelKey(l) && !seen.has(labelKey(l)) && seen.add(labelKey(l)));
+}
+
+const sortImports = lines => [...lines].sort((a, b) => {
+  const pa = a.slice(a.indexOf('"')), pb = b.slice(b.indexOf('"'));
+  return pa < pb ? -1 : pa > pb ? 1 : 0;
+});
+
+// buildPlan works out, for every example, which helpers and imports its
+// program needs. data is { helpers, examples, imports }.
+function buildPlan(data) {
+  const importMap = new Map([...Object.entries(STANDARD), ...data.imports]);
+  const units = parseDecls(data.helpers).decls.map(d => ({ names: d.names, text: [...d.doc, ...d.body].join('\n') }));
+  const names = [], ofExample = [];
+  for (const ex of data.examples) {
+    const name = inspect(ex.code).name;
+    names.push(name);
+    ofExample.push(units.length);
+    units.push({ names: name ? [name] : [], text: ex.code.replace(/\s+$/, '') });
+  }
+  const owner = new Map();
+  units.forEach((u, i) => u.names.forEach(n => owner.has(n) || owner.set(n, i)));
+  units.forEach((u, i) => {
+    u.uses = new Set();
+    u.imports = new Set();
+    const bare = blank(u.text).bare;
+    for (const m of bare.matchAll(/[A-Za-z_]\w*/g)) {
+      if (/[\w.]/.test(bare[m.index - 1] || '')) continue;
+      if (owner.has(m[0])) { if (owner.get(m[0]) !== i) u.uses.add(owner.get(m[0])); }
+      else if (importMap.has(m[0]) && /^\s*\./.test(bare.slice(m.index + m[0].length))) u.imports.add(importMap.get(m[0]));
+    }
+    u.readsInput = /\bos\s*\.\s*Stdin\b/.test(bare);
+  });
+  const needs = ofExample.map(root => {
+    const seen = new Set([root]);
+    for (const todo = [root]; todo.length;) {
+      for (const j of units[todo.pop()].uses) if (!seen.has(j)) { seen.add(j); todo.push(j); }
+    }
+    return seen;
+  });
+  return { units, names, ofExample, needs };
+}
+
+// program writes a complete Go program: the base main calling the chosen
+// functions in order, then those functions, then the helpers they use.
+function program(plan, steps) {
+  const first = [], needed = new Set(), imports = new Set();
+  for (const s of steps) {
+    if (!first.includes(plan.ofExample[s])) first.push(plan.ofExample[s]);
+    for (const u of plan.needs[s]) {
+      needed.add(u);
+      plan.units[u].imports.forEach(line => imports.add(line));
+    }
+  }
+  const order = [...first, ...plan.units.map((_, i) => i).filter(i => needed.has(i) && !first.includes(i))];
+  const lines = sortImports(imports);
+  let out = 'package main\n\n';
+  if (lines.length === 1) out += `import ${lines[0]}\n\n`;
+  else if (lines.length > 1) out += `import (\n\t${lines.join('\n\t')}\n)\n\n`;
+  out += 'func main() {\n' + steps.map(s => `\t${plan.names[s]}()\n`).join('') + '}\n';
+  return out + order.map(u => '\n' + plan.units[u].text + '\n').join('');
+}
+
+const FILE_HEADER = `// Training data for the code writer.
+//
+// Each function with "label:" lines is one example. The labels are the
+// requests that should produce that function. Training types the "input:"
+// lines into the finished program and checks that it prints the "output:"
+// lines, in order.
+//
+// Declarations without labels are the base helpers. They are added to a
+// program only when a chosen function uses them.
+//
+// Your editor may mark these functions as unused. That is expected: the
+// trainer copies them into programs.
+package examples
+`;
+
+// serializeFile writes the examples file.
+function serializeFile(data) {
+  const all = new Set();
+  buildPlan(data).units.forEach(u => u.imports.forEach(line => all.add(line)));
+  const lines = sortImports(all);
+  let out = FILE_HEADER;
+  if (lines.length === 1) out += `\nimport ${lines[0]}\n`;
+  else if (lines.length > 1) out += `\nimport (\n\t${lines.join('\n\t')}\n)\n`;
+  if (data.helpers.trim()) out += '\n' + data.helpers.trim() + '\n';
+  for (const ex of data.examples) {
+    const code = ex.code.replace(/\s+$/, '').split('\n');
+    const split = code.findIndex(l => !l.startsWith('//'));
+    const comment = code.slice(0, Math.max(split, 0));
+    if (comment.length) comment.push('//');
+    for (const l of ex.labels) comment.push('// label: ' + l.trim());
+    for (const l of ex.input) comment.push(('// input: ' + l.trim()).trimEnd());
+    for (const l of ex.output) comment.push(('// output: ' + l.trim()).trimEnd());
+    out += '\n' + [...comment, ...code.slice(Math.max(split, 0))].join('\n') + '\n';
+  }
+  return out;
+}
+
+// findProblems lists what training would refuse, per example (-1 for the
+// whole file), and hints that are worth a look.
+function findProblems(data, plan) {
+  const problems = [], hints = [];
+  const helperCheck = parseDecls(data.helpers);
+  helperCheck.problems.forEach(p => problems.push({ at: -1, text: 'Base helpers, ' + p[0].toLowerCase() + p.slice(1) }));
+  helperCheck.decls.forEach(d => {
+    if (d.kind === 'func' && !d.names.length) problems.push({ at: -1, text: 'Base helpers: methods are not supported; use plain functions.' });
+    if (d.names.includes('main') || d.names.includes('init')) problems.push({ at: -1, text: 'Base helpers: remove func main; it is written for you.' });
+  });
+  if (data.examples.length < 2) problems.push({ at: -1, text: 'Training needs at least 2 functions.' });
+  const helperNames = new Set(helperCheck.decls.flatMap(d => d.names));
+  const seenName = new Map(), seenLabel = new Map();
+  data.examples.forEach((ex, i) => {
+    const info = inspect(ex.code);
+    const name = info.name || 'This function';
+    if (info.problem) problems.push({ at: i, text: info.problem });
+    else if (seenName.has(info.name) || helperNames.has(info.name)) problems.push({ at: i, text: `There are two declarations named ${info.name}.` });
+    seenName.set(info.name, i);
+    const labels = usableLabels(ex.labels);
+    if (!labels.length) problems.push({ at: i, text: `${name} needs at least one label.` });
+    else if (labels.length < 3) hints.push({ at: i, text: `${name} has ${labels.length} label${labels.length === 1 ? '' : 's'}. Four to six work better.` });
+    if (ex.labels.some(l => !labelKey(l))) problems.push({ at: i, text: `${name} has an empty label.` });
+    for (const label of labels) {
+      const other = seenLabel.get(labelKey(label));
+      if (other !== undefined && other !== i) problems.push({ at: i, text: `${name} and ${plan.names[other] || 'another function'} share the label "${label}". A label can only point to one function.` });
+      seenLabel.set(labelKey(label), i);
+    }
+    if (!ex.output.some(l => l.trim())) hints.push({ at: i, text: `${name} has no output line, so training only checks that it runs.` });
+  });
+  return { problems, hints };
+}
+</script>
+
+<script id="ui">
+const SAMPLE = String.raw`// Training data for the code writer.
+//
+// Each function with "label:" lines is one example. The labels are the
+// requests that should produce that function. Training types the "input:"
+// lines into the finished program and checks that it prints the "output:"
+// lines, in order.
+//
+// Declarations without labels are the base helpers. They are added to a
+// program only when a chosen function uses them.
+//
+// Your editor may mark these functions as unused. That is expected: the
+// trainer copies them into programs.
+package examples
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// keyboard reads what the user types.
+var keyboard = bufio.NewReader(os.Stdin)
+
+// ask prints a question and returns the line the user types. The program
+// ends if there is nothing left to read.
+func ask(question string) string {
+	fmt.Print(question)
+	line, err := keyboard.ReadString('\n')
+	if err != nil && line == "" {
+		fmt.Println()
+		os.Exit(0)
+	}
+	return strings.TrimSpace(line)
+}
+
+// askNumber asks until the user types a whole number.
+func askNumber(question string) int {
+	for {
+		number, err := strconv.Atoi(ask(question))
+		if err == nil {
+			return number
+		}
+		fmt.Println("Please type a whole number, such as 42.")
+	}
+}
+
+// sayHello prints a greeting.
+//
+// label: say hello
+// label: print hello world
+// label: write a hello world program
+// label: show a greeting on the screen
+// label: display a welcome message
+// output: Hello, world!
+func sayHello() {
+	fmt.Println("Hello, world!")
+}
+
+// countToTen prints the numbers from 1 to 10, one per line.
+//
+// label: count from 1 to 10
+// label: print the numbers one to ten
+// label: show a list of numbers from 1 up to 10
+// label: count to ten
+// label: counting numbers
+// output: 1
+// output: 10
+func countToTen() {
+	for number := 1; number <= 10; number++ {
+		fmt.Println(number)
+	}
+}
+
+// printTriangle draws a triangle of stars, five rows tall.
+//
+// label: print a triangle of stars
+// label: draw a triangle made of stars
+// label: show a star pattern
+// label: print a pyramid shape with asterisks
+// output: *
+// output: *****
+func printTriangle() {
+	for row := 1; row <= 5; row++ {
+		fmt.Println(strings.Repeat("*", row))
+	}
+}
+
+// showDateAndTime prints today's date and the current time.
+//
+// label: print the current date and time
+// label: show what time it is now
+// label: display today's date
+// label: what is the time
+// label: tell me the date
+// output: Today is
+// output: The time is
+func showDateAndTime() {
+	now := time.Now()
+	fmt.Println("Today is", now.Format("Monday, 2 January 2006"))
+	fmt.Println("The time is", now.Format("15:04"))
+}
+
+// greetByName asks for a name and says hello to that person.
+//
+// label: ask for a name and say hello
+// label: greet the user by name
+// label: read the user's name and print a greeting
+// label: what is your name
+// label: ask who the person is and welcome them
+// input: Ada
+// output: Hello, Ada!
+func greetByName() {
+	name := ask("What is your name? ")
+	fmt.Printf("Hello, %s!\n", name)
+}
+
+// addTwoNumbers asks for two whole numbers and prints their sum.
+//
+// label: ask for two numbers and print their sum
+// label: add two numbers typed by the user
+// label: read two numbers and show the total
+// label: sum of two numbers
+// label: adding numbers together
+// input: 3
+// input: 4
+// output: 3 + 4 = 7
+func addTwoNumbers() {
+	first := askNumber("First number: ")
+	second := askNumber("Second number: ")
+	fmt.Printf("%d + %d = %d\n", first, second, first+second)
+}
+
+// printTimesTable asks for a number and prints its times table up to 10.
+//
+// label: ask for a number and print its times table
+// label: show the multiplication table for a number
+// label: multiply a number by 1 to 10
+// label: print a times table
+// input: 7
+// output: 7 x 1 = 7
+// output: 7 x 10 = 70
+func printTimesTable() {
+	number := askNumber("Which times table? ")
+	for step := 1; step <= 10; step++ {
+		fmt.Printf("%d x %d = %d\n", number, step, number*step)
+	}
+}
+
+// checkEvenOrOdd asks for a whole number and says whether it is even or odd.
+//
+// label: ask for a number and say if it is even or odd
+// label: check whether a number is even
+// label: is the number odd or even
+// label: tell me if a number is odd
+// input: 9
+// output: 9 is odd
+func checkEvenOrOdd() {
+	number := askNumber("Type a whole number: ")
+	if number%2 == 0 {
+		fmt.Println(number, "is even.")
+	} else {
+		fmt.Println(number, "is odd.")
+	}
+}
+
+// reverseText asks for some text and prints it backwards.
+//
+// label: ask for a word and print it backwards
+// label: reverse the text the user types
+// label: read a sentence and show it in reverse
+// label: spell a word backwards
+// input: hello
+// output: olleh
+func reverseText() {
+	letters := []rune(ask("Type some text: "))
+	for left, right := 0, len(letters)-1; left < right; left, right = left+1, right-1 {
+		letters[left], letters[right] = letters[right], letters[left]
+	}
+	fmt.Println(string(letters))
+}
+
+// countWords asks for a sentence and prints how many words it has.
+//
+// label: ask for a sentence and count the words
+// label: count how many words the user types
+// label: read a line of text and print the number of words
+// label: word count
+// input: the quick brown fox
+// output: Number of words: 4
+func countWords() {
+	sentence := ask("Type a sentence: ")
+	fmt.Println("Number of words:", len(strings.Fields(sentence)))
+}
+
+// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.
+//
+// label: convert celsius to fahrenheit
+// label: ask for a temperature and convert it to fahrenheit
+// label: change degrees celsius into fahrenheit
+// label: temperature converter
+// input: 100
+// output: 212.0°F
+func convertCelsius() {
+	celsius, err := strconv.ParseFloat(ask("Temperature in Celsius: "), 64)
+	if err != nil {
+		fmt.Println("That is not a number.")
+		return
+	}
+	fmt.Printf("%.1f°C is %.1f°F\n", celsius, celsius*9/5+32)
+}
+
+// echoUntilQuit repeats every line the user types until they type quit.
+//
+// label: repeat what the user types until they type quit
+// label: echo every line back
+// label: keep reading lines and print each one
+// label: copy my input to the screen until I say stop
+// input: hello
+// input: quit
+// output: You typed: hello
+// output: Goodbye!
+func echoUntilQuit() {
+	for {
+		line := ask("Type something (or quit): ")
+		if line == "quit" {
+			fmt.Println("Goodbye!")
+			return
+		}
+		fmt.Println("You typed:", line)
+	}
+}
+`;
+
+const NEW_FUNCTION = `// newFunction says what it does in one sentence.
+func newFunction() {
+	fmt.Println("Hello!")
+}`;
+
+const $ = id => document.getElementById(id);
+const state = { helpers: '', examples: [], imports: [], selected: 0, dirty: false, fileName: 'functions.go', trained: null, steps: [''], plan: null, found: null };
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function say(message, isError) {
+  const s = $('status');
+  s.textContent = message;
+  s.className = 'mt-4 whitespace-pre-line rounded px-3 py-2 text-sm ' + (isError ? 'bg-red-50 text-red-800' : 'bg-teal-50 text-teal-900');
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function setData(parsed, fileName) {
+  Object.assign(state, { helpers: parsed.helpers, examples: parsed.examples, imports: parsed.imports, selected: 0, dirty: false, fileName, steps: [''] });
+  refresh();
+  renderEditor();
+  renderSteps();
+}
+
+// Call after any change to the examples.
+function changed() {
+  state.dirty = true;
+  refresh();
+}
+
+// refresh recomputes everything derived from the examples and redraws the
+// list. It leaves the editor alone, so typing keeps its place.
+function refresh() {
+  state.trained = null;
+  state.plan = buildPlan(state);
+  state.found = findProblems(state, state.plan);
+  $('tryResult').replaceChildren();
+  $('checkResult').replaceChildren();
+  renderList();
+}
+
+function renderList() {
+  const { plan, found } = state;
+  $('count').textContent = plural(state.examples.length, 'function');
+  const item = (label, detail, key, bad) => {
+    const li = el('li', 'border-b border-slate-200');
+    const button = el('button', 'block w-full px-2 py-2 text-left hover:bg-white ' + (state.selected === key ? 'bg-white shadow-[inset_3px_0_0_0_#0f766e]' : ''));
+    button.type = 'button';
+    if (state.selected === key) button.setAttribute('aria-current', 'true');
+    button.append(el('span', 'code block truncate text-sm font-medium', label), el('span', 'block text-xs ' + (bad ? 'text-red-700' : 'text-slate-600'), detail));
+    button.onclick = () => { state.selected = key; renderList(); renderEditor(); };
+    li.append(button);
+    return li;
+  };
+  const rows = state.examples.map((ex, i) => {
+    const bad = found.problems.some(p => p.at === i);
+    const reads = [...plan.needs[i]].some(u => plan.units[u].readsInput);
+    const detail = bad ? 'needs fixing' : `${plural(usableLabels(ex.labels).length, 'label')}, ${reads ? 'reads input' : 'prints only'}`;
+    return item(plan.names[i] || '(no name yet)', detail, i, bad);
+  });
+  rows.push(item('Base helpers', 'shared by the functions', 'helpers', found.problems.some(p => p.at === -1 && p.text.startsWith('Base helpers'))));
+  $('list').replaceChildren(...rows);
+
+  const notes = [
+    ...found.problems.map(p => el('li', 'rounded bg-red-50 px-3 py-2 text-red-800', p.text)),
+    ...found.hints.map(h => el('li', 'rounded bg-amber-50 px-3 py-2 text-amber-900', h.text)),
+  ];
+  $('problems').replaceChildren(...notes);
+}
+
+// A code box: Tab indents, Enter keeps the indent, Esc then Tab moves on.
+function codeBox(value, label, onInput) {
+  const box = el('textarea', 'code block w-full resize-y rounded border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] leading-6 focus:bg-white');
+  box.value = value;
+  box.spellcheck = false;
+  box.setAttribute('aria-label', label);
+  box.setAttribute('autocapitalize', 'off');
+  box.wrap = 'off';
+  const fit = () => { box.rows = Math.max(4, box.value.split('\n').length + 1); };
+  let released = false;
+  box.onkeydown = e => {
+    if (e.key === 'Escape') released = true;
+    else if (e.key === 'Tab' && !released && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      box.setRangeText('\t', box.selectionStart, box.selectionEnd, 'end');
+      box.dispatchEvent(new Event('input'));
+    } else if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      const before = box.value.slice(0, box.selectionStart);
+      const line = before.slice(before.lastIndexOf('\n') + 1);
+      box.setRangeText('\n' + /^\t*/.exec(line)[0] + (/[{(]\s*$/.test(line) ? '\t' : ''), box.selectionStart, box.selectionEnd, 'end');
+      box.dispatchEvent(new Event('input'));
+    } else released = false;
+  };
+  box.onblur = () => { released = false; };
+  box.oninput = () => { fit(); onInput(box.value); };
+  fit();
+  return box;
+}
+
+// One group of comment lines, such as the labels: a row per line, each
+// written the way it appears in the file.
+function lineRows(ex, field, prefix, placeholder, addText) {
+  const wrap = el('div');
+  const draw = focusLast => {
+    wrap.replaceChildren(...ex[field].map((value, i) => {
+      const row = el('div', 'flex flex-wrap items-center gap-x-2');
+      row.append(el('span', 'code shrink-0 select-none text-[13px] text-teal-700', prefix));
+      const input = el('input', 'code order-last w-full min-w-0 border-0 border-b border-slate-200 bg-transparent px-1 py-1.5 text-[13px] focus:border-teal-600 sm:order-none sm:w-auto sm:flex-1');
+      input.value = value;
+      input.spellcheck = field === 'labels';
+      input.placeholder = placeholder;
+      input.setAttribute('aria-label', `${prefix} line ${i + 1}`);
+      input.oninput = () => { ex[field][i] = input.value; changed(); };
+      input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+      const remove = el('button', 'ml-auto shrink-0 rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-red-700 sm:ml-0', 'Remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove ${prefix} line ${i + 1}`);
+      remove.onclick = () => { ex[field].splice(i, 1); changed(); draw(); };
+      row.append(input, remove);
+      return row;
+    }));
+    const more = el('button', 'mt-1 rounded px-1 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50', addText);
+    more.type = 'button';
+    more.onclick = add;
+    wrap.append(more);
+    if (focusLast) wrap.querySelectorAll('input')[ex[field].length - 1].focus();
+  };
+  const add = () => { ex[field].push(''); changed(); draw(true); };
+  draw();
+  return wrap;
+}
+
+function renderEditor() {
+  const editor = $('editor');
+  $('deleteBtn').classList.toggle('hidden', state.selected === 'helpers' || !state.examples.length);
+  const heading = (title, help) => {
+    const h = el('div', 'mb-1 mt-5 first:mt-0');
+    h.append(el('h3', 'text-sm font-semibold', title), el('p', 'text-xs text-slate-600', help));
+    return h;
+  };
+
+  if (state.selected === 'helpers') {
+    editor.replaceChildren(
+      heading('Base helpers', 'Code the functions share, such as reading a line from the keyboard. A helper is added to a program only when a chosen function uses it. Helpers have no labels.'),
+      codeBox(state.helpers, 'Base helpers code', value => { state.helpers = value; changed(); }),
+      el('p', 'mt-1 text-xs text-slate-500', 'Tab indents. Press Esc, then Tab, to leave the box.'));
+    return;
+  }
+  const ex = state.examples[state.selected];
+  if (!ex) {
+    editor.replaceChildren(el('p', 'text-sm text-slate-600', 'No functions yet. Import a file, load the sample, or add a function.'));
+    return;
+  }
+  const box = codeBox(ex.code, 'Function code', value => { ex.code = value; changed(); });
+  // Label, input and output lines pasted in with the code move to their rows.
+  box.onchange = () => {
+    const code = ex.code.split('\n');
+    const split = Math.max(code.findIndex(l => !l.startsWith('//')), 0);
+    const { kept, labels, input, output } = splitDoc(code.slice(0, split));
+    if (!labels.length && !input.length && !output.length) return;
+    ex.labels.push(...labels);
+    ex.input.push(...input);
+    ex.output.push(...output);
+    ex.code = [...kept, ...code.slice(split)].join('\n');
+    changed();
+    renderEditor();
+  };
+  editor.replaceChildren(
+    heading('Labels', 'Requests that should produce this function. Each is a comment line above it in the file.'),
+    lineRows(ex, 'labels', '// label:', 'a request, such as: ask for a name and say hello', 'Add a label'),
+    heading('Check', 'Training types the input lines into the program, then looks for the output lines in what it prints.'),
+    lineRows(ex, 'input', '// input:', 'one line the user would type', 'Add an input line'),
+    lineRows(ex, 'output', '// output:', 'text the program must print', 'Add an output line'),
+    heading('Function', 'One Go function with no parameters, and its comment. The comment lines above are added for you.'),
+    box,
+    el('p', 'mt-1 text-xs text-slate-500', 'Tab indents. Press Esc, then Tab, to leave the box.'));
+}
+
+$('addBtn').onclick = () => {
+  state.examples.push({ code: NEW_FUNCTION, labels: [''], input: [], output: ['Hello!'] });
+  state.selected = state.examples.length - 1;
+  changed();
+  renderEditor();
+  $('editor').querySelector('input').focus();
+};
+
+$('deleteBtn').onclick = () => {
+  const name = state.plan.names[state.selected] || 'this function';
+  if (!confirm(`Delete ${name} and its labels?`)) return;
+  state.examples.splice(state.selected, 1);
+  state.selected = Math.max(0, state.selected - 1);
+  changed();
+  renderEditor();
+};
+
+function replaceOK() {
+  return !state.dirty || confirm('Replace the functions on this page? Changes you have not exported will be lost.');
+}
+
+$('importBtn').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file || !replaceOK()) return;
+  const parsed = parseFile(await file.text());
+  setData(parsed, file.name);
+  const skipped = parsed.problems.length ? `\nNot understood and left out:\n${parsed.problems.slice(0, 8).join('\n')}` : '';
+  say(`Imported ${plural(parsed.examples.length, 'function')} from ${file.name}.${skipped}`, parsed.problems.length > 0);
+};
+
+$('sampleBtn').onclick = () => {
+  if (!replaceOK()) return;
+  setData(parseFile(SAMPLE), 'functions.go');
+  say('Loaded the sample functions.');
+};
+
+$('exportBtn').onclick = () => {
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([serializeFile(state)], { type: 'text/plain' }));
+  link.download = 'functions.go';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  state.dirty = false;
+  const open = state.found.problems.length;
+  say(`Exported ${plural(state.examples.length, 'function')} as functions.go. Move it into the examples folder, then train.` +
+    (open ? `\nTraining will refuse this file until the ${plural(open, 'problem')} listed under the functions ${open === 1 ? 'is' : 'are'} fixed.` : ''), open > 0);
+};
+
+// ---------- try a request, check the labels ----------
+
+function trained() {
+  if (state.found.problems.length) return null;
+  state.trained ??= trainMatcher(state.examples.map(ex => usableLabels(ex.labels)));
+  return state.trained;
+}
+
+const blocked = () => el('p', 'text-red-800', 'Fix the problems listed under the functions first. Training would refuse these examples.');
+
+function renderSteps() {
+  $('steps').replaceChildren(...state.steps.map((value, i) => {
+    const row = el('div', 'flex gap-2');
+    const input = el('input', 'min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm');
+    input.value = value;
+    input.autocomplete = 'off';
+    input.placeholder = i ? 'then: another request' : 'for example: ask for two numbers and add them';
+    input.setAttribute('aria-label', `Request ${i + 1}`);
+    input.oninput = () => { state.steps[i] = input.value; };
+    row.append(input);
+    if (state.steps.length > 1) {
+      const remove = el('button', 'rounded px-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-red-700', 'Remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove request ${i + 1}`);
+      remove.onclick = () => { state.steps.splice(i, 1); renderSteps(); };
+      row.append(remove);
+    }
+    return row;
+  }));
+}
+
+$('stepBtn').onclick = () => {
+  state.steps.push('');
+  renderSteps();
+  $('steps').querySelectorAll('input')[state.steps.length - 1].focus();
+};
+
+$('tryForm').onsubmit = e => {
+  e.preventDefault();
+  const result = $('tryResult');
+  const model = trained();
+  if (!model) return result.replaceChildren(blocked());
+  const requests = state.steps.map(s => s.trim()).filter(Boolean);
+  if (!requests.length) return result.replaceChildren(el('p', 'text-red-800', 'Type a request first.'));
+
+  const notes = [], steps = [];
+  for (const request of requests) {
+    const found = pick(model, request);
+    if (!found) {
+      return result.replaceChildren(el('p', 'text-red-800', `I don't know how to write "${request}" yet: none of its words appear in the labels. Add a function for it, or a label that uses those words.`));
+    }
+    let second = (found.best + 1) % found.p.length;
+    found.p.forEach((v, i) => { if (i !== found.best && v > found.p[second]) second = i; });
+    const note = el('p', 'text-slate-700');
+    note.append(`"${request}" picks `, el('strong', 'code font-semibold text-slate-900', state.plan.names[found.best]),
+      `, ${(100 * found.p[found.best]).toFixed(0)}% match (next closest: ${state.plan.names[second]}, ${(100 * found.p[second]).toFixed(0)}%)`);
+    notes.push(note);
+    steps.push(found.best);
+  }
+  const text = program(state.plan, steps);
+  const pre = el('pre', 'code mt-3 max-h-[32rem] overflow-auto rounded border border-slate-300 bg-white p-3 text-[13px] leading-6', text);
+  pre.tabIndex = 0;
+  pre.setAttribute('aria-label', 'The program');
+  const copy = el('button', 'rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100', 'Copy the program');
+  copy.type = 'button';
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; }
+    catch { copy.textContent = 'Select the text and copy it'; }
+  };
+  const save = el('a', 'rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100', 'Download main.go');
+  save.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  save.download = 'main.go';
+  const actions = el('div', 'mt-2 flex flex-wrap gap-2');
+  actions.append(copy, save);
+  result.replaceChildren(...notes, pre, actions, el('p', 'mt-2 text-xs text-slate-500', 'This page cannot compile Go. Training does that, and runs each function\'s check.'));
+};
+
+$('checkBtn').onclick = () => {
+  const result = $('checkResult');
+  const model = trained();
+  if (!model) return result.replaceChildren(blocked());
+  const rows = [];
+  let total = 0;
+  state.examples.forEach((ex, i) => usableLabels(ex.labels).forEach(label => {
+    total++;
+    const found = pick(model, label);
+    if (found.best === i) return;
+    const row = el('p', 'rounded bg-amber-50 px-3 py-2 text-amber-900');
+    row.append(el('span', 'code', `"${label}"`), ` is a label of ${state.plan.names[i]} but picks ${state.plan.names[found.best]}. Give it a word the other function does not use.`);
+    rows.push(row);
+  }));
+  const counts = state.examples.map(ex => usableLabels(ex.labels).length);
+  const summary = el('p', rows.length ? 'text-slate-900' : 'rounded bg-teal-50 px-3 py-2 text-teal-900',
+    `${total - rows.length} of ${plural(total, 'label')} pick their own function.`);
+  const spread = Math.max(...counts) > 2 * Math.min(...counts)
+    ? [el('p', 'rounded bg-amber-50 px-3 py-2 text-amber-900', `The functions have between ${Math.min(...counts)} and ${Math.max(...counts)} labels. Even counts keep one function from outvoting the others.`)]
+    : [];
+  result.replaceChildren(summary, ...rows, ...spread);
+};
+
+window.addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
+
+setData(parseFile(SAMPLE), 'functions.go');
+</script>
+</body>
+</html>

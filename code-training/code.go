@@ -1,0 +1,299 @@
+package main
+
+// Reading the example functions and writing programs from them.
+//
+// The examples file is ordinary Go. A function whose comment has "label:"
+// lines is a training example. Every other declaration is a base helper that
+// is added to a program only when a chosen function uses it.
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/token"
+	"os"
+	"sort"
+	"strings"
+)
+
+// example is one labeled function.
+type example struct {
+	name    string
+	labels  []string // requests that should produce this function
+	input   []string // lines typed into the program when it is checked
+	output  []string // text the program must then print, in this order
+	decl    int      // where the function is in code.decls
+	needs   []int    // other declarations it uses, directly or through helpers
+	imports []string // import lines for all of that, such as `"fmt"`
+}
+
+// code is everything needed to write programs.
+type code struct {
+	decls    []string // each declaration in the examples file, ready to paste into a program
+	examples []example
+}
+
+func parseFile(path string) (*code, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return parseSource(path, src)
+}
+
+func parseSource(name string, src []byte) (*code, error) {
+	// Format first, so every program comes out gofmt-clean however the
+	// examples were typed.
+	src, err := format.Source(bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n")))
+	if err != nil {
+		return nil, fmt.Errorf("%s is not valid Go: %v", name, err)
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, name, src, parser.ParseComments)
+	if err != nil {
+		return nil, fmt.Errorf("%s is not valid Go: %v", name, err)
+	}
+	offset := func(p token.Pos) int { return fset.Position(p).Offset }
+
+	// How each imported package is written in an import block, by the name
+	// the code uses for it: fmt -> "fmt".
+	imports := map[string]string{}
+	for _, spec := range file.Imports {
+		path := strings.Trim(spec.Path.Value, "\"`")
+		pkg, line := path[strings.LastIndex(path, "/")+1:], spec.Path.Value
+		if spec.Name != nil {
+			pkg, line = spec.Name.Name, spec.Name.Name+" "+line
+		}
+		imports[pkg] = line
+	}
+
+	c := &code{}
+	var nodes []ast.Decl
+	owner := map[any]int{} // what an identifier refers to -> index of its declaration
+	seenLabel := map[string]string{}
+	for _, d := range file.Decls {
+		at := len(nodes)
+		var doc *ast.CommentGroup
+		var fn *ast.FuncDecl
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			if d.Recv != nil {
+				return nil, fmt.Errorf("%s: %s is a method; use plain functions instead", name, d.Name.Name)
+			}
+			if d.Name.Name == "main" || d.Name.Name == "init" {
+				return nil, fmt.Errorf("%s: remove func %s; the program's main is written for you", name, d.Name.Name)
+			}
+			doc, fn = d.Doc, d
+			owner[d] = at
+		case *ast.GenDecl:
+			if d.Tok == token.IMPORT {
+				continue
+			}
+			doc = d.Doc
+			for _, spec := range d.Specs {
+				owner[spec] = at
+			}
+		}
+		nodes = append(nodes, d)
+
+		// Take the declaration to the end of its last line, to keep a
+		// trailing comment.
+		end := offset(d.End())
+		if nl := bytes.IndexByte(src[end:], '\n'); nl >= 0 {
+			end += nl
+		}
+		body := strings.TrimRight(string(src[offset(d.Pos()):end]), " \t")
+		if doc == nil {
+			c.decls = append(c.decls, body)
+			continue
+		}
+		kept, labels, input, output := splitDoc(string(src[offset(doc.Pos()):offset(doc.End())]))
+		if kept != "" {
+			body = kept + "\n" + body
+		}
+		c.decls = append(c.decls, body)
+		if len(labels) == 0 {
+			if len(input)+len(output) > 0 {
+				return nil, fmt.Errorf("%s: %s has input or output lines but no label lines", name, declName(d))
+			}
+			continue
+		}
+
+		if fn == nil {
+			return nil, fmt.Errorf("%s: label lines belong on functions, not on %s", name, declName(d))
+		}
+		if fn.Type.Params.NumFields() > 0 || fn.Type.Results.NumFields() > 0 || fn.Type.TypeParams != nil {
+			return nil, fmt.Errorf("%s: %s must be written as func %s() with nothing in the brackets and no result, because main calls it that way", name, fn.Name.Name, fn.Name.Name)
+		}
+		ex := example{name: fn.Name.Name, input: input, output: output, decl: at}
+		for _, label := range labels {
+			if len(words(label)) == 0 {
+				return nil, fmt.Errorf("%s: %s has an empty label", name, ex.name)
+			}
+			key := strings.Join(words(label), " ")
+			switch other, used := seenLabel[key]; {
+			case !used:
+				seenLabel[key] = ex.name
+				ex.labels = append(ex.labels, label)
+			case other != ex.name:
+				return nil, fmt.Errorf("%s: %s and %s share the label %q; a label can only point to one function", name, other, ex.name, label)
+			}
+		}
+		c.examples = append(c.examples, ex)
+	}
+	if len(c.examples) < 2 {
+		return nil, fmt.Errorf("%s needs at least 2 functions with label lines, found %d", name, len(c.examples))
+	}
+
+	// Work out what each declaration refers to: other declarations in the
+	// file, and imported packages.
+	uses := make([]map[int]bool, len(nodes))
+	pkgs := make([]map[string]bool, len(nodes))
+	for i, node := range nodes {
+		uses[i], pkgs[i] = map[int]bool{}, map[string]bool{}
+		ast.Inspect(node, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				if id, ok := n.X.(*ast.Ident); ok && id.Obj == nil && imports[id.Name] != "" {
+					pkgs[i][imports[id.Name]] = true
+				}
+			case *ast.Ident:
+				if n.Obj != nil {
+					if j, ok := owner[n.Obj.Decl]; ok && j != i {
+						uses[i][j] = true
+					}
+				}
+			}
+			return true
+		})
+	}
+
+	// Follow those references, so each example knows everything it needs.
+	for e := range c.examples {
+		ex := &c.examples[e]
+		seen, lines := map[int]bool{ex.decl: true}, map[string]bool{}
+		for todo := []int{ex.decl}; len(todo) > 0; {
+			i := todo[len(todo)-1]
+			todo = todo[:len(todo)-1]
+			for line := range pkgs[i] {
+				lines[line] = true
+			}
+			for j := range uses[i] {
+				if !seen[j] {
+					seen[j] = true
+					todo = append(todo, j)
+				}
+			}
+		}
+		delete(seen, ex.decl)
+		for j := range seen {
+			ex.needs = append(ex.needs, j)
+		}
+		sort.Ints(ex.needs)
+		ex.imports = sortedImports(lines)
+	}
+	return c, nil
+}
+
+func declName(d ast.Decl) string {
+	switch d := d.(type) {
+	case *ast.FuncDecl:
+		return d.Name.Name
+	case *ast.GenDecl:
+		for _, spec := range d.Specs {
+			switch spec := spec.(type) {
+			case *ast.ValueSpec:
+				return spec.Names[0].Name
+			case *ast.TypeSpec:
+				return spec.Name.Name
+			}
+		}
+	}
+	return "a declaration"
+}
+
+// splitDoc separates a comment into the lines to keep in programs and the
+// values of its label, input and output lines.
+func splitDoc(doc string) (kept string, labels, input, output []string) {
+	blank := func(line string) bool { return strings.TrimSpace(line) == "//" }
+	var lines []string
+	for _, line := range strings.Split(doc, "\n") {
+		key, value, found := strings.Cut(strings.TrimSpace(strings.TrimPrefix(line, "//")), ":")
+		value = strings.TrimSpace(value)
+		switch {
+		case found && key == "label":
+			labels = append(labels, value)
+		case found && key == "input":
+			input = append(input, value)
+		case found && key == "output":
+			output = append(output, value)
+		case blank(line) && (len(lines) == 0 || blank(lines[len(lines)-1])):
+			// no blank comment lines at the start or twice in a row
+		default:
+			lines = append(lines, line)
+		}
+	}
+	for len(lines) > 0 && blank(lines[len(lines)-1]) {
+		lines = lines[:len(lines)-1]
+	}
+	return strings.Join(lines, "\n"), labels, input, output
+}
+
+// sortedImports orders import lines by package path, as gofmt does.
+func sortedImports(set map[string]bool) []string {
+	path := func(line string) string { return line[strings.IndexAny(line, "\"`"):] }
+	lines := make([]string, 0, len(set))
+	for line := range set {
+		lines = append(lines, line)
+	}
+	sort.Slice(lines, func(a, b int) bool { return path(lines[a]) < path(lines[b]) })
+	return lines
+}
+
+// program writes a complete Go program: the base main calling the given
+// example functions in order, followed by those functions and the helpers
+// they use.
+func (c *code) program(steps []int) string {
+	isStep, others, imports := map[int]bool{}, map[int]bool{}, map[string]bool{}
+	var order []int
+	for _, s := range steps {
+		if d := c.examples[s].decl; !isStep[d] {
+			isStep[d] = true
+			order = append(order, d)
+		}
+	}
+	for _, s := range steps {
+		for _, d := range c.examples[s].needs {
+			others[d] = !isStep[d]
+		}
+		for _, line := range c.examples[s].imports {
+			imports[line] = true
+		}
+	}
+	for d := range c.decls {
+		if others[d] {
+			order = append(order, d)
+		}
+	}
+
+	var b strings.Builder
+	b.WriteString("package main\n\n")
+	switch lines := sortedImports(imports); len(lines) {
+	case 0:
+	case 1:
+		b.WriteString("import " + lines[0] + "\n\n")
+	default:
+		b.WriteString("import (\n\t" + strings.Join(lines, "\n\t") + "\n)\n\n")
+	}
+	b.WriteString("func main() {\n")
+	for _, s := range steps {
+		b.WriteString("\t" + c.examples[s].name + "()\n")
+	}
+	b.WriteString("}\n")
+	for _, d := range order {
+		b.WriteString("\n" + c.decls[d] + "\n")
+	}
+	return b.String()
+}

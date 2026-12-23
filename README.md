@@ -1,11 +1,22 @@
 # txt2gguf
 
-Trains a small sentence labeler from labeled sentences and saves it as `model.gguf`. The same file works in two places:
+Trains a small sentence labeler from labeled sentences and saves it as `model.gguf`. The same file works in three places:
 
 - this program: `bash run.sh predict "your sentence"`
 - Ollama: `ollama create my-model -f Modelfile`, then `ollama run my-model "your sentence"`
+- llama.cpp: `llama cli -m model.gguf`
 
-Both give the same label for a sentence. See [Use it in Ollama](#use-it-in-ollama).
+All three give the same label for a sentence.
+
+New here? [TUTORIAL.md](TUTORIAL.md) walks through building the model, testing it on your own CPU, and loading it into llama.cpp and Ollama. This README is the reference.
+
+## Why build your own model first
+
+- **You know how it will respond.** It answers with one of your labels or `unknown`, and the same sentence always gets the same answer.
+- **It runs on the CPU you have.** The sample model is 11 KB and answers in milliseconds. There is no graphics card to buy and no charge per request.
+- **It gives you a number to beat.** If a bigger model does not score higher on your own test file, you do not need it.
+
+For teams: keep the training file in version control, keep one test file that nobody trains on, and rebuild the model with one command. The tutorial has a short section on [keeping it simple in an organization](TUTORIAL.md#keeping-it-simple-in-an-organization).
 
 ## Quick start
 
@@ -16,7 +27,8 @@ Unzip the folder, open a terminal in it, then run:
 | 1. Check Go and build | `bash setup.sh` | `setup.bat` |
 | 2. Test | `bash test.sh` | `test.bat` |
 | 3. Train and try it | `bash run.sh` | `run.bat` |
-| 4. Load it into Ollama | `bash ollama-setup.sh` | `ollama-setup.bat` |
+| 4. Score it on unseen sentences | `bash run.sh score` | `run.bat score` |
+| 5. Load it into Ollama | `bash ollama-setup.sh` | `ollama-setup.bat` |
 
 In PowerShell, put `.\` in front, as in `.\setup.bat`.
 
@@ -24,7 +36,7 @@ Step 3 trains on `training.txt`, writes `model.gguf`, then lets you type sentenc
 
 ## Requirements
 
-Go 1.21 or later. There are no other packages to install. Ollama is only needed for step 4.
+Go 1.21 or later. There are no other packages to install. Ollama is only needed for step 5.
 
 If Go is missing or too old, setup asks before it downloads anything:
 
@@ -74,11 +86,13 @@ bash run.sh train                              # training.txt -> model.gguf
 bash run.sh train mydata.txt mymodel.gguf      # your own file names
 bash run.sh predict "It broke, I want a refund"
 bash run.sh predict "It broke" mymodel.gguf
+bash run.sh score                              # test.txt: how many get the right label
+bash run.sh score mytest.txt mymodel.gguf
 ```
 
 Relative file names are looked up in this folder. Training again overwrites the GGUF file.
 
-"Training accuracy" is measured on the same sentences the model learned from, so it looks better than real results. To judge it fairly, use sentences that are not in the training file, such as those in `test.txt`.
+"Training accuracy" is measured on the same sentences the model learned from, so it looks better than real results. To judge it fairly, use `score`. It reads `test.txt`, which has the same format as `training.txt` but holds sentences the model was not trained on.
 
 ## Use it in Ollama
 
@@ -106,7 +120,25 @@ PARAMETER num_predict 8
 
 Tested with Ollama 0.40.25. If `ollama create` fails with an older version, update Ollama.
 
-### What the model does
+## Use it in llama.cpp
+
+Install llama.cpp from https://github.com/ggml-org/llama.cpp, then run this in the project folder and type a sentence:
+
+```
+llama cli -m model.gguf
+```
+
+For one answer and exit:
+
+```
+llama cli -m model.gguf -p "It broke and I want a refund" -st
+```
+
+To serve it to other programs, run `llama serve -m model.gguf`. [TUTORIAL.md](TUTORIAL.md#step-4-load-it-in-llamacpp) shows the request to send and how to stop it. Older llama.cpp builds use `llama-cli` and `llama-server` instead.
+
+Tested with llama.cpp built from source on 23 December 2026 (version 1.2.0-dev).
+
+## What the model does
 
 `model.gguf` is a very small language model. It knows only the words in your training file, and each word votes for or against each label. Its whole reply is the winning label.
 
@@ -115,11 +147,11 @@ Tested with Ollama 0.40.25. If `ollama create` fails with an older version, upda
 - It can't chat, explain itself, or follow instructions.
 - Words it has not seen count for nothing, and it does not understand meaning or word order. "Not good" is just "not" plus "good".
 
-### Add to it and tune it
+## Add to it and tune it
 
 1. Add sentences or labels to `training.txt`, by hand or with `editor.html`.
-2. Run `bash ollama-setup.sh` again. It retrains and reloads the model.
-3. Compare the score it prints for `test.txt` with the previous one.
+2. Run `bash run.sh train`, then `bash run.sh score`. If you use Ollama, run `bash ollama-setup.sh` instead: it retrains, reloads the model and prints the same score.
+3. Compare the score with the previous one.
 
 What helps most:
 
@@ -132,7 +164,7 @@ What helps most:
 
 With the 15-sentence sample, the model gets 6 of the 9 `test.txt` sentences right. Expect that to improve mainly with more training sentences.
 
-### For better accuracy: use a full language model
+## For better accuracy: use a full language model
 
 A model such as `llama3.2` understands meaning, so it copes with wording it has never seen. This option does not use `model.gguf`: it gives the base model your labels and example sentences to follow.
 
@@ -152,6 +184,10 @@ To tune this version, change one thing at a time and compare the score:
 | More examples | Raise `examplesPerLabel` in `ollama.go`. If you have many labels or long sentences, raise `num_ctx` too |
 
 **Running the script normally overwrites `Modelfile`.** After editing it by hand, use `bash ollama-setup.sh --keep`.
+
+## Code training
+
+The [code-training](code-training/README.md) folder applies the same idea to code. It trains a model that writes small Go console programs from labeled example functions, and it loads into Ollama and llama.cpp the same way. It has its own README, scripts, a page for editing function snippets, and a tutorial on how full-size models learn to write code.
 
 ## Troubleshooting
 
@@ -181,4 +217,6 @@ To tune this version, change one thing at a time and compare the score:
 | `model.gguf` | The model trained from the sample `training.txt` |
 | `Modelfile` | Loads `model.gguf` into Ollama |
 | `editor.html` | Browser page for editing and testing the training file |
+| `TUTORIAL.md` | Step-by-step guide: build, test on your CPU, load into llama.cpp and Ollama |
+| `code-training/` | The same idea for code: a model that writes small Go programs |
 | `setup`, `run`, `test`, `ollama-setup` | `.sh` for Mac / Linux, `.bat` for Windows |

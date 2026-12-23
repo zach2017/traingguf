@@ -146,9 +146,24 @@ func pad(s string) string {
 	return s
 }
 
-// runScore asks an Ollama model to label each sentence and reports how many
-// answers match the file.
+// runScore labels each sentence of a file and reports how many labels match
+// the file. A name ending in .gguf is a model file, which is run right here;
+// any other name is a model in Ollama.
 func runScore(url, name, path string) error {
+	answer := func(sentence string) (string, error) { return ask(url, name, sentence) }
+	if strings.HasSuffix(strings.ToLower(name), ".gguf") {
+		m, err := readGGUF(name)
+		if err != nil {
+			return err
+		}
+		answer = func(sentence string) (string, error) {
+			feats := m.lookup(words(sentence))
+			if len(feats) == 0 {
+				return fallback, nil
+			}
+			return m.labels[best(m.probs(feats))], nil
+		}
+	}
 	rows, err := readRows(path)
 	if err != nil {
 		return err
@@ -158,7 +173,7 @@ func runScore(url, name, path string) error {
 	}
 	correct := 0
 	for _, r := range rows {
-		got, err := ask(url, name, r.sentence)
+		got, err := answer(r.sentence)
 		if err != nil {
 			return err
 		}

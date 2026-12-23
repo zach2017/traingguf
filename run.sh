@@ -2,6 +2,7 @@
 # ./run.sh                                   train on training.txt, then type sentences
 # ./run.sh train   [training.txt] [model.gguf]
 # ./run.sh predict "sentence"     [model.gguf]
+# ./run.sh score   [test.txt]     [model.gguf]     how many test sentences get the right label
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$PWD/.tools/go/bin:$PATH:/usr/local/go/bin"
@@ -20,6 +21,8 @@ case "${1:-}" in
   predict)
     [[ -n ${2:-} ]] || { echo 'Usage: ./run.sh predict "sentence" [model.gguf]'; exit 1; }
     ./txt2gguf predict "${3:-model.gguf}" "$2" ;;
+  score)
+    ./txt2gguf score "${3:-model.gguf}" "${2:-test.txt}" ;;
   *)
-    echo 'Usage: ./run.sh [train [text file] [gguf file] | predict "sentence" [gguf file]]'; exit 1 ;;
+    echo 'Usage: ./run.sh [train [text file] [gguf file] | predict "sentence" [gguf file] | score [test file] [gguf file]]'; exit 1 ;;
 esac
