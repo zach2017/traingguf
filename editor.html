@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>txt2gguf training file editor</title>
+<!-- Tailwind CSS. Needs an internet connection; without it the page still works, unstyled. -->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+<main class="mx-auto max-w-6xl px-4 py-8">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Training file editor</h1>
+      <p class="mt-1 text-sm text-slate-600">Edit the labeled sentences for txt2gguf. Your data stays in this tab and is not uploaded.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <input id="file" type="file" accept=".txt,.tsv,text/plain" class="hidden">
+      <button id="importBtn" type="button" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Import file</button>
+      <button id="sampleBtn" type="button" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Load sample</button>
+      <button id="exportBtn" type="button" class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">Export file</button>
+    </div>
+  </header>
+
+  <p id="status" role="status" class="mt-4 hidden whitespace-pre-line rounded-md px-3 py-2 text-sm"></p>
+
+  <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="min-w-0 space-y-6">
+      <section class="rounded-lg border border-slate-200 bg-white p-5">
+        <h2 class="font-semibold">Labels</h2>
+        <ul id="labels" class="mt-3 space-y-2"></ul>
+        <form id="labelForm" class="mt-3 flex gap-2">
+          <input id="labelInput" aria-label="New label" placeholder="New label" autocomplete="off" class="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm">
+          <button class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Add label</button>
+        </form>
+      </section>
+
+      <section class="rounded-lg border border-slate-200 bg-white p-5">
+        <h2 class="font-semibold">Test a sentence</h2>
+        <p class="mt-1 text-sm text-slate-600">Trains the same labeler as txt2gguf on the sentences in this page, then labels yours. The model.gguf you load into Ollama gives the same label.</p>
+        <form id="testForm" class="mt-3 flex gap-2">
+          <input id="testInput" aria-label="Sentence to test" placeholder="Type a sentence" autocomplete="off" class="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm">
+          <button class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">Test</button>
+        </form>
+        <div id="result" aria-live="polite" class="mt-4 space-y-2 text-sm"></div>
+      </section>
+    </div>
+
+    <section class="min-w-0 rounded-lg border border-slate-200 bg-white p-5 lg:col-span-2">
+      <div class="flex items-baseline justify-between gap-4">
+        <h2 class="font-semibold">Sentences</h2>
+        <span id="count" class="text-sm text-slate-600"></span>
+      </div>
+      <form id="addForm" class="mt-3 flex flex-wrap gap-2">
+        <select id="addLabel" aria-label="Label for the new sentence" class="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"></select>
+        <input id="addSentence" aria-label="New sentence" placeholder="Type a sentence" autocomplete="off" class="min-w-40 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm">
+        <button class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">Add sentence</button>
+      </form>
+      <div class="mt-4 flex items-center gap-2 text-sm text-slate-600">
+        <label for="filter">Show</label>
+        <select id="filter" class="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900"></select>
+      </div>
+      <ul id="rows" class="mt-2 divide-y divide-slate-100"></ul>
+      <button id="moreBtn" type="button" class="mt-3 hidden rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100"></button>
+      <p id="empty" class="mt-4 text-sm text-slate-600">No sentences yet. Import a file, load the sample, or add a label and then a sentence.</p>
+    </section>
+  </div>
+</main>
+
+<script id="core">
+// File format and labeler. These follow main.go, so a sentence tested here
+// gets the same label there and in Ollama; the percentages can differ slightly.
+const EPOCHS = 200, LEARN_RATE = 0.5, L2 = 1e-4;
+
+const SPACE = /\s/u, DROPPED = /\p{C}/u, PUNCT = /\p{P}/u, SYMBOL = /\p{S}/u;
+const CJK = /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF\u{20000}-\u{2A6DF}\u{2A700}-\u{2B73F}\u{2B740}-\u{2B81F}\u{2B920}-\u{2CEAF}\u{2F800}-\u{2FA1F}]/u;
+
+// Lowercase words. Each punctuation mark, ASCII symbol and CJK character is a
+// word of its own.
+function words(s) {
+  const out = [];
+  let cur = '';
+  const flush = () => { if (cur) out.push(cur); cur = ''; };
+  for (const ch of s) {
+    if (SPACE.test(ch)) flush();
+    else if (ch === '\ufffd' || DROPPED.test(ch)) continue;
+    else if (PUNCT.test(ch) || (ch < '\x7f' && SYMBOL.test(ch)) || CJK.test(ch)) { flush(); out.push(ch); }
+    else cur += ch.toLowerCase();
+  }
+  flush();
+  return out;
+}
+
+// Each line is label<TAB>sentence. Blank lines and # comments are skipped.
+function parseTraining(text) {
+  const rows = [], problems = [];
+  text.replace(/^\ufeff/, '').split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const tab = line.indexOf('\t');
+    const label = tab < 0 ? '' : line.slice(0, tab).trim();
+    const sentence = tab < 0 ? '' : line.slice(tab + 1).trim();
+    if (!label) problems.push(`Line ${i + 1}: no Tab between label and sentence`);
+    else if (!words(sentence).length) problems.push(`Line ${i + 1}: sentence has no words`);
+    else rows.push({ label, sentence });
+  });
+  return { rows, problems };
+}
+
+function serializeTraining(rows) {
+  const clean = s => s.replace(/\s+/g, ' ').trim();
+  return '# label<TAB>sentence\n' + rows.map(r => clean(r.label) + '\t' + clean(r.sentence) + '\n').join('');
+}
+
+// A sentence's score for a label is the sum of that label's weight for each word.
+function probabilities(m, feats) {
+  const x = 1 / Math.sqrt(Math.max(feats.length, 1));
+  const p = m.labels.map((_, l) => {
+    let sum = 0;
+    for (const f of feats) sum += m.weights[l * m.index.size + f] * x;
+    return sum;
+  });
+  const hi = Math.max(...p);
+  let total = 0;
+  for (let l = 0; l < p.length; l++) total += p[l] = Math.exp(p[l] - hi);
+  return p.map(v => v / total);
+}
+
+function train(rows) {
+  const labels = [...new Set(rows.map(r => r.label))].sort();
+  const index = new Map();
+  const data = rows.map(r => ({
+    label: labels.indexOf(r.label),
+    feats: words(r.sentence).map(t => index.get(t) ?? index.set(t, index.size).get(t)),
+  }));
+  const m = { labels, index, weights: new Float32Array(labels.length * index.size) };
+
+  // Fixed seed, so the same data always gives the same model.
+  let seed = 1;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const order = data.map((_, i) => i);
+  for (let e = 0; e < EPOCHS; e++) {
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    for (const i of order) {
+      const ex = data[i];
+      const x = 1 / Math.sqrt(ex.feats.length);
+      probabilities(m, ex.feats).forEach((p, l) => {
+        const grad = l === ex.label ? p - 1 : p;
+        for (const f of ex.feats) {
+          const k = l * index.size + f;
+          m.weights[k] -= LEARN_RATE * (grad * x + L2 * m.weights[k]);
+        }
+      });
+    }
+  }
+  return m;
+}
+
+// Returns [{label, p}] with the best first, or null if no word is known.
+function predict(m, sentence) {
+  const feats = words(sentence).filter(t => m.index.has(t)).map(t => m.index.get(t));
+  if (!feats.length) return null;
+  return probabilities(m, feats)
+    .map((p, l) => ({ label: m.labels[l], p }))
+    .sort((a, b) => b.p - a.p);
+}
+</script>
+
+<script id="ui">
+const SAMPLE = `positive\tI love this product, it works great
+positive\tThe service was fast and friendly
+positive\tBest purchase I have made all year
+positive\tReally happy with the quality
+positive\tSetup was easy and it runs perfectly
+negative\tThis broke after two days
+negative\tTerrible support, nobody answered my email
+negative\tI want a refund, it does not work
+negative\tThe quality is awful and it feels cheap
+negative\tVery slow and full of problems
+question\tHow do I reset my password?
+question\tWhat time does the store open?
+question\tWhere can I download the manual?
+question\tDoes this come in other colors?
+question\tCan you tell me how long shipping takes?`;
+
+const PAGE = 200; // rows drawn before "Show all"
+const CHIP = ['bg-sky-100 text-sky-900', 'bg-amber-100 text-amber-900', 'bg-emerald-100 text-emerald-900', 'bg-rose-100 text-rose-900', 'bg-violet-100 text-violet-900', 'bg-teal-100 text-teal-900', 'bg-orange-100 text-orange-900', 'bg-fuchsia-100 text-fuchsia-900'];
+const BAR = ['bg-sky-500', 'bg-amber-500', 'bg-emerald-500', 'bg-rose-500', 'bg-violet-500', 'bg-teal-500', 'bg-orange-500', 'bg-fuchsia-500'];
+
+const $ = id => document.getElementById(id);
+const state = { labels: [], rows: [], nextId: 1, dirty: false, fileName: 'training.txt', model: null, limit: PAGE };
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function say(message, isError) {
+  const s = $('status');
+  s.textContent = message;
+  s.className = 'mt-4 whitespace-pre-line rounded-md px-3 py-2 text-sm ' +
+    (isError ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800');
+}
+
+// Call after any change to the data.
+function changed() {
+  state.dirty = true;
+  state.model = null;
+  $('result').replaceChildren();
+}
+
+function setData(rows, fileName) {
+  state.rows = rows.map(r => ({ id: state.nextId++, ...r }));
+  state.labels = [...new Set(rows.map(r => r.label))];
+  state.fileName = fileName;
+  state.dirty = false;
+  state.model = null;
+  state.limit = PAGE;
+  $('result').replaceChildren();
+  render();
+}
+
+function counts() {
+  const n = new Map(state.labels.map(l => [l, 0]));
+  for (const r of state.rows) n.set(r.label, n.get(r.label) + 1);
+  return n;
+}
+
+function fillSelect(select, labels, value, first) {
+  select.replaceChildren();
+  if (first) select.append(new Option(first, ''));
+  for (const l of labels) select.append(new Option(l, l));
+  select.value = labels.includes(value) ? value : (first ? '' : labels[0] ?? '');
+}
+
+function renderLabels() {
+  const n = counts();
+  $('labels').replaceChildren(...state.labels.map((label, i) => {
+    const li = el('li', 'flex items-center gap-2');
+    li.append(el('span', 'min-w-0 truncate rounded-full px-2.5 py-0.5 text-sm font-medium ' + CHIP[i % CHIP.length], label));
+    const count = n.get(label);
+    li.append(el('span', 'flex-1 text-sm ' + (count ? 'text-slate-600' : 'text-amber-700'),
+      count ? `${count} sentence${count === 1 ? '' : 's'}` : 'no sentences yet'));
+    const remove = el('button', 'rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-red-700', 'Remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove label ${label}`);
+    remove.onclick = () => removeLabel(label, count);
+    li.append(remove);
+    return li;
+  }));
+  if (!state.labels.length) $('labels').append(el('li', 'text-sm text-slate-600', 'No labels yet. You need at least two.'));
+  $('count').textContent = `${state.rows.length} sentence${state.rows.length === 1 ? '' : 's'}, ${state.labels.length} label${state.labels.length === 1 ? '' : 's'}`;
+}
+
+function renderRows() {
+  const filter = $('filter').value;
+  const shown = filter ? state.rows.filter(r => r.label === filter) : state.rows;
+  $('rows').replaceChildren(...shown.slice(0, state.limit).map(row => {
+    const li = el('li', 'flex flex-wrap items-center gap-2 py-2');
+
+    const select = el('select', 'w-32 shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm');
+    select.setAttribute('aria-label', 'Label');
+    fillSelect(select, state.labels, row.label);
+    select.onchange = () => { row.label = select.value; changed(); renderLabels(); };
+
+    const input = el('input', 'order-last w-full min-w-0 rounded-md border border-transparent px-2 py-1.5 text-sm hover:border-slate-300 focus:border-slate-300 sm:order-none sm:w-auto sm:flex-1');
+    input.value = row.sentence;
+    input.setAttribute('aria-label', 'Sentence');
+    input.onchange = () => {
+      const sentence = input.value.replace(/\s+/g, ' ').trim();
+      if (!words(sentence).length) {
+        input.value = row.sentence;
+        return say('A sentence needs at least one word. Use Delete to remove it.', true);
+      }
+      row.sentence = input.value = sentence;
+      changed();
+    };
+
+    const del = el('button', 'ml-auto rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-red-700', 'Delete');
+    del.type = 'button';
+    del.setAttribute('aria-label', `Delete sentence: ${row.sentence}`);
+    del.onclick = () => { state.rows = state.rows.filter(r => r !== row); changed(); render(); };
+
+    li.append(select, input, del);
+    return li;
+  }));
+  $('empty').classList.toggle('hidden', state.rows.length > 0);
+  $('moreBtn').classList.toggle('hidden', shown.length <= state.limit);
+  $('moreBtn').textContent = `Show all ${shown.length}`;
+}
+
+function render() {
+  renderLabels();
+  fillSelect($('addLabel'), state.labels, $('addLabel').value);
+  fillSelect($('filter'), state.labels, $('filter').value, 'All labels');
+  renderRows();
+}
+
+function removeLabel(label, count) {
+  if (count && !confirm(`Remove "${label}" and its ${count} sentence${count === 1 ? '' : 's'}?`)) return;
+  state.labels = state.labels.filter(l => l !== label);
+  state.rows = state.rows.filter(r => r.label !== label);
+  changed();
+  render();
+}
+
+$('labelForm').onsubmit = e => {
+  e.preventDefault();
+  const label = $('labelInput').value.replace(/\s+/g, ' ').trim();
+  if (!label) return;
+  if (label.startsWith('#')) return say('A label can\'t start with #, because those lines are comments.', true);
+  const twin = state.labels.find(l => l.toLowerCase() === label.toLowerCase());
+  if (twin) return say(`The label "${twin}" already exists.`, true);
+  state.labels.push(label);
+  $('labelInput').value = '';
+  changed();
+  render();
+  $('addLabel').value = label;
+  say(`Added the label "${label}". Now add sentences for it.`);
+};
+
+$('addForm').onsubmit = e => {
+  e.preventDefault();
+  const label = $('addLabel').value;
+  const sentence = $('addSentence').value.replace(/\s+/g, ' ').trim();
+  if (!label) return say('Add a label first.', true);
+  if (!words(sentence).length) return say('Type a sentence with at least one word.', true);
+  if (state.rows.some(r => r.label === label && r.sentence === sentence)) return say('That sentence is already listed under this label.', true);
+  state.rows.unshift({ id: state.nextId++, label, sentence });
+  $('addSentence').value = '';
+  changed();
+  render();
+  say(`Added to "${label}".`);
+};
+
+$('filter').onchange = () => { state.limit = PAGE; renderRows(); };
+$('moreBtn').onclick = () => { state.limit = Infinity; renderRows(); };
+
+function replaceOK() {
+  return !state.dirty || confirm('Replace the data on this page? Changes you have not exported will be lost.');
+}
+
+$('importBtn').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file || !replaceOK()) return;
+  const { rows, problems } = parseTraining(await file.text());
+  setData(rows, file.name);
+  const skipped = problems.length
+    ? `\nSkipped ${problems.length} line${problems.length === 1 ? '' : 's'}:\n${problems.slice(0, 10).join('\n')}${problems.length > 10 ? '\n...' : ''}`
+    : '';
+  say(`Imported ${rows.length} sentence${rows.length === 1 ? '' : 's'} from ${file.name}.${skipped}`, problems.length > 0);
+};
+
+$('sampleBtn').onclick = () => {
+  if (!replaceOK()) return;
+  setData(parseTraining(SAMPLE).rows, 'training.txt');
+  say('Loaded the sample data.');
+};
+
+$('exportBtn').onclick = () => {
+  if (!state.rows.length) return say('There are no sentences to export.', true);
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([serializeTraining(state.rows)], { type: 'text/plain' }));
+  link.download = state.fileName;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  state.dirty = false;
+  const n = counts();
+  const unused = state.labels.filter(l => !n.get(l));
+  say(`Exported ${state.rows.length} sentences as ${state.fileName}. Check your Downloads folder.` +
+    (unused.length ? `\nNot in the file, because they have no sentences: ${unused.join(', ')}` : ''), unused.length > 0);
+};
+
+$('testForm').onsubmit = e => {
+  e.preventDefault();
+  const result = $('result');
+  const sentence = $('testInput').value.trim();
+  const fail = message => result.replaceChildren(el('p', 'text-red-800', message));
+  if (new Set(state.rows.map(r => r.label)).size < 2) return fail('Add sentences for at least two labels first.');
+  if (!sentence) return fail('Type a sentence to test.');
+
+  state.model ??= train(state.rows);
+  const ranked = predict(state.model, sentence);
+  if (!ranked) return fail('None of those words appear in your sentences, so there is nothing to go on. Add sentences that use similar words.');
+
+  const head = el('p', 'text-base');
+  head.append('Prediction: ', el('strong', 'font-semibold', ranked[0].label));
+  result.replaceChildren(head, ...ranked.map(({ label, p }) => {
+    const row = el('div');
+    const line = el('div', 'flex justify-between gap-2');
+    line.append(el('span', 'min-w-0 truncate', label), el('span', 'tabular-nums text-slate-600', (100 * p).toFixed(1) + '%'));
+    const track = el('div', 'mt-1 h-2 rounded-full bg-slate-100');
+    const bar = el('div', 'h-2 rounded-full ' + BAR[state.labels.indexOf(label) % BAR.length]);
+    bar.style.width = (100 * p).toFixed(1) + '%';
+    track.append(bar);
+    row.append(line, track);
+    return row;
+  }));
+};
+
+window.addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
+
+render();
+</script>
+</body>
+</html>

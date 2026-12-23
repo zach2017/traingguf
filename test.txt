@@ -1,0 +1,10 @@
+# Sentences the model has NOT seen, used to score it. Same format as training.txt.
+positive	Everyone at work loves it
+positive	Delivery was quick and the packaging was lovely
+positive	Five stars, would buy again
+negative	The screen cracked the first week
+negative	Waste of money
+negative	It keeps crashing and support is no help
+question	Is there a warranty?
+question	Which size should I order?
+question	Do you ship to Canada?

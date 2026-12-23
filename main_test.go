@@ -33,20 +33,33 @@ func TestTrainSaveLoadPredict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(m, got) {
-		t.Fatal("model changed after saving and loading")
+	if !reflect.DeepEqual(m.labels, got.labels) || !reflect.DeepEqual(m.vocab, got.vocab) {
+		t.Fatal("labels or words changed after saving and loading")
 	}
-	for sentence, want := range map[string]string{"works great": "good", "it broke": "bad"} {
-		if l := got.labels[best(got.probs(got.lookup(tokens(sentence))))]; l != want {
+	for i, w := range m.weights {
+		if d := float64(w - got.weights[i]); d > 1e-5 || d < -1e-5 {
+			t.Fatalf("weight %d changed after saving and loading: %v, then %v", i, w, got.weights[i])
+		}
+	}
+	for sentence, want := range map[string]string{"Works GREAT!": "good", "it broke": "bad"} {
+		if l := got.labels[best(got.probs(got.lookup(words(sentence))))]; l != want {
 			t.Errorf("%q: got %s, want %s", sentence, l, want)
 		}
+	}
+}
+
+func TestWords(t *testing.T) {
+	got := words("Don't STOP,  it's $5 (ok)\tcafé 中文")
+	want := []string{"don", "'", "t", "stop", ",", "it", "'", "s", "$", "5", "(", "ok", ")", "café", "中", "文"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q", got)
 	}
 }
 
 func TestBadInputIsRejected(t *testing.T) {
 	for name, c := range map[string]struct{ text, want string }{
 		"no tab":    {"good\tfine\nbad it broke\n", "line 2"},
-		"no words":  {"good\t...\n", "no words"},
+		"no words":  {"good\t\u200b\n", "no words"},
 		"one label": {"good\tfine\ngood\tgreat\n", "at least 2"},
 		"empty":     {"", "at least 2"},
 	} {
