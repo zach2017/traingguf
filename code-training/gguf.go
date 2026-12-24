@@ -3,16 +3,20 @@ package main
 // The model file. It is a GGUF file holding a one-layer language model in the
 // "llama" architecture, so Ollama and llama.cpp can load it:
 //
-//   - Tokenizer: one token per word used in the labels, so a request becomes
-//     its words. Words the model has not seen become [UNK].
+//   - Tokenizer: one token per spelling the model knows, so a request
+//     becomes its words. Words the model has not seen become [UNK].
 //   - Embedding: each word token carries its weight for every function.
+//     The spellings of one word family carry the same weights.
 //   - Attention: every position looks at all tokens equally, which averages
 //     those weights into one score per function.
 //   - Output: each example's whole program is a single token. The token for
 //     the function with the highest score wins, and then the model stops.
 //
 // A request therefore gets the same program here and in Ollama. The pieces
-// for building programs with several functions are stored in the file too.
+// for building programs with several functions are stored in the file too,
+// and so is the place of every blank. Filling blanks is done by this program
+// after the choice is made: an answer that is one stored token cannot carry
+// a new number, so Ollama answers with the example's own values.
 
 import (
 	"bytes"
@@ -41,7 +45,8 @@ const (
 	tokenUnknown = 2
 	tokenControl = 3
 
-	// Special token ids. Word tokens follow, then one token per program.
+	// Special token ids. Then come the family names, the other spellings
+	// of each family, and one token per program.
 	tokPad, tokUnk, tokBos, tokSep, tokEos, tokMask = 0, 1, 2, 3, 4, 5
 	numSpecial                                      = 6
 
@@ -75,6 +80,12 @@ func encode(m *matcher, c *code) []byte {
 	for _, w := range m.vocab {
 		tokens = append(tokens, wordMark+w)
 	}
+	spellings := m.spellings()
+	familyOf := make([]string, len(spellings)) // the family each one belongs to
+	for i, w := range spellings {
+		tokens = append(tokens, wordMark+w)
+		familyOf[i] = m.vocab[m.index[w]]
+	}
 	for i := range c.examples {
 		tokens = append(tokens, c.program([]int{i}))
 	}
@@ -102,7 +113,7 @@ func encode(m *matcher, c *code) []byte {
 	// treats all tokens alike; the "fill" entry makes up the difference.
 	embd := make([]float32, len(tokens)*dim)
 	head := make([]float32, len(tokens)*dim)
-	firstProgram := numSpecial + nv
+	firstProgram := numSpecial + nv + len(spellings)
 	for t := range tokens {
 		e, h := embd[t*dim:(t+1)*dim], head[t*dim:(t+1)*dim]
 		used := 0.0
@@ -120,8 +131,12 @@ func encode(m *matcher, c *code) []byte {
 				h[fill] += float32(unknownBy / half)
 			}
 		case t >= numSpecial:
+			w := t - numSpecial
+			if w >= nv {
+				w = m.index[spellings[w-nv]] // a spelling carries its family's weights
+			}
 			for cl := 0; cl < nc; cl++ {
-				e[cl] = scale * m.weights[cl*nv+t-numSpecial]
+				e[cl] = scale * m.weights[cl*nv+w]
 				used += sqr(e[cl])
 			}
 		}
@@ -163,7 +178,15 @@ func encode(m *matcher, c *code) []byte {
 	names := make([]string, nc)
 	parts := make([]string, nc)   // the function's declaration number, then the ones it needs
 	imports := make([]string, nc) // one import line per line
+	blanks := make([]string, nc)  // per blank: kind, place, size and, for numbers, smallest and largest
 	for i, ex := range c.examples {
+		for _, b := range ex.blanks {
+			kind := "number"
+			if b.text {
+				kind = "text"
+			}
+			blanks[i] += fmt.Sprintf("%s %d %d %d %d ", kind, b.at, b.size, b.min, b.max)
+		}
 		names[i] = ex.name
 		parts[i] = strconv.Itoa(ex.decl)
 		for _, d := range ex.needs {
@@ -185,7 +208,9 @@ func encode(m *matcher, c *code) []byte {
 	w.kv("codegen.parts", parts)
 	w.kv("codegen.imports", imports)
 	w.kv("codegen.declarations", c.decls)
+	w.kv("codegen.blanks", blanks)
 	w.kv("codegen.word_count", uint32(nv))
+	w.kv("codegen.spelling_family", familyOf)
 	w.kv("codegen.scale", scale)
 	w.kv("general.file_type", uint32(0)) // all F32
 	w.kv("general.alignment", uint32(alignment))
@@ -386,12 +411,15 @@ func readModel(path string) (*matcher, *code, error) {
 	parts, _ := meta["codegen.parts"].([]string)
 	imports, _ := meta["codegen.imports"].([]string)
 	decls, _ := meta["codegen.declarations"].([]string)
+	blanks, _ := meta["codegen.blanks"].([]string)
+	familyOf, _ := meta["codegen.spelling_family"].([]string)
 	tokens, _ := meta["tokenizer.ggml.tokens"].([]string)
 	nv, _ := meta["codegen.word_count"].(float64)
 	scale, _ := meta["codegen.scale"].(float64)
 	wrong := fmt.Errorf("%s was not made by this program; run train to make a model", path)
 	if len(names) < 2 || len(parts) != len(names) || len(imports) != len(names) || scale <= 0 ||
-		embdAt < 0 || dim < len(names) || numSpecial+int(nv) > len(tokens) {
+		embdAt < 0 || dim < len(names) || numSpecial+int(nv)+len(familyOf) > len(tokens) ||
+		(blanks != nil && len(blanks) != len(names)) {
 		return nil, nil, wrong
 	}
 
@@ -412,6 +440,24 @@ func readModel(path string) (*matcher, *code, error) {
 		if imports[i] != "" {
 			ex.imports = strings.Split(imports[i], "\n")
 		}
+		if blanks != nil {
+			fields := strings.Fields(blanks[i])
+			for ; len(fields) >= 5; fields = fields[5:] {
+				b := blank{text: fields[0] == "text"}
+				for j, to := range []*int{&b.at, &b.size, &b.min, &b.max} {
+					if *to, err = strconv.Atoi(fields[j+1]); err != nil {
+						return nil, nil, wrong
+					}
+				}
+				if b.at < 0 || b.size < 1 || b.at+b.size > len(decls[ex.decl]) {
+					return nil, nil, wrong
+				}
+				ex.blanks = append(ex.blanks, b)
+			}
+			if len(fields) != 0 {
+				return nil, nil, wrong
+			}
+		}
 		c.examples = append(c.examples, ex)
 	}
 
@@ -420,6 +466,13 @@ func readModel(path string) (*matcher, *code, error) {
 		vocab[i] = strings.TrimPrefix(tokens[numSpecial+i], wordMark)
 	}
 	m := newMatcher(len(names), vocab)
+	for i, name := range familyOf {
+		id, ok := m.index[name]
+		if !ok {
+			return nil, nil, wrong
+		}
+		m.index[strings.TrimPrefix(tokens[numSpecial+len(vocab)+i], wordMark)] = id
+	}
 	embd := make([]float32, len(tokens)*dim)
 	dataAt := alignUp(len(raw) - r.Len())
 	r.Reader = bytes.NewReader(raw)

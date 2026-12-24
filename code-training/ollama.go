@@ -16,7 +16,8 @@ const ollamaURL = "http://localhost:11434"
 
 // runCheckOllama sends every test request, every label-free nonsense request
 // included, to an Ollama model and compares each answer with the program this
-// code writes for the same request.
+// code's model picks for the same text. Both are the stored program, as the
+// example is written: blanks are filled later, outside the model.
 func runCheckOllama(url, name, modelPath, requestsPath string) error {
 	m, c, err := readModel(modelPath)
 	if err != nil {

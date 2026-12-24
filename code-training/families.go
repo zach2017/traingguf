@@ -1,0 +1,271 @@
+package main
+
+// Word families: spellings that count as the same word.
+//
+// Without them the model knows "count" but not "counts" or "counting". The
+// trainer builds families from two things:
+//
+//   - Word forms. Every word in a label also gets its regular -s, -ed and
+//     -ing spellings: count, counts, counted, counting.
+//   - The families file. Each line lists words that mean the same, such as
+//     "reverse flip backwards". A line with one word keeps that word on its
+//     own, for the times the spelling rules link two words that only look
+//     alike.
+//
+// Every spelling in a family shares one row of points. Each spelling becomes
+// a token in the model file, so Ollama and llama.cpp know the same words.
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+)
+
+const familiesFile = "examples/families.txt"
+
+// Joining words get no forms: "the" must not grow into "thing".
+var joiningWords = wordSet(`the and for you your are was were with that this
+	from have has had not but all any can its their them they then than what
+	when where which who why how into out off over under until each every
+	some more most will would could should there here also just only one two
+	three four five six seven eight nine ten`)
+
+func wordSet(list string) map[string]bool {
+	set := map[string]bool{}
+	for _, w := range strings.Fields(list) {
+		set[w] = true
+	}
+	return set
+}
+
+// isVowel reports whether letter i of a word is a vowel. The u of "qu"
+// is not: quit doubles its t like any short word (quitting).
+func isVowel(w string, i int) bool {
+	return strings.IndexByte("aeiou", w[i]) >= 0 && !(w[i] == 'u' && i > 0 && w[i-1] == 'q')
+}
+
+// forms returns the regular -s, -ed and -ing spellings of a word, by the
+// spelling rules taught in school. A word that already has one of those
+// endings gets nothing more, apart from the plural of an -ing word
+// (string, strings). Short words, joining words and anything that is not
+// plain letters get no forms.
+func forms(w string) []string {
+	n := len(w)
+	if n < 3 || joiningWords[w] {
+		return nil
+	}
+	for i := 0; i < n; i++ {
+		if w[i] < 'a' || w[i] > 'z' {
+			return nil
+		}
+	}
+	ends := func(suffix string) bool { return strings.HasSuffix(w, suffix) }
+	switch {
+	case ends("ing"):
+		return []string{w + "s"}
+	case ends("ed") && !ends("eed"), ends("s") && !ends("ss"):
+		return nil // already a form: typed, numbers
+	}
+
+	last, cut := w[n-1], w[:n-1]
+	s, ed, ing := w+"s", w+"ed", w+"ing"
+	switch {
+	case last == 'y' && !isVowel(w, n-2): // copy: copies, copied
+		s, ed = cut+"ies", cut+"ied"
+	case last == 'e' && w[n-2] == 'e': // agree: agreed, agreeing
+		ed = w + "d"
+	case last == 'e': // reverse: reversed, reversing
+		ed, ing = w+"d", cut+"ing"
+	case last == 's' || last == 'x' || last == 'z' || last == 'o' || ends("ch") || ends("sh"): // guess: guesses
+		s = w + "es"
+	case doublesLast(w): // flip: flipped, flipping
+		ed, ing = w+string(last)+"ed", w+string(last)+"ing"
+	}
+	return []string{s, ed, ing}
+}
+
+// doublesLast reports whether a word doubles its last letter before -ed and
+// -ing: a word of one beat that ends consonant, vowel, consonant, such as
+// flip, stop and sum.
+func doublesLast(w string) bool {
+	n := len(w)
+	if isVowel(w, n-1) || !isVowel(w, n-2) || isVowel(w, n-3) || strings.IndexByte("wxy", w[n-1]) >= 0 {
+		return false
+	}
+	beats := 0
+	for i := 0; i < n; i++ {
+		if isVowel(w, i) && (i == 0 || !isVowel(w, i-1)) {
+			beats++
+		}
+	}
+	return beats == 1
+}
+
+// readFamilies reads the families file: one family per line, words separated
+// by spaces, with # starting a comment. A missing file means no families.
+func readFamilies(path string) ([][]string, error) {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var lines [][]string
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		lines = append(lines, strings.Fields(sc.Text()))
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	return checkFamilies(path, lines)
+}
+
+// checkFamilies drops comments and blank lines and makes sure every entry
+// is one word that is listed once.
+func checkFamilies(name string, raw [][]string) ([][]string, error) {
+	var lines [][]string
+	seenAt := map[string]int{}
+	for n, fields := range raw {
+		var line []string
+		for i, field := range fields {
+			if i == 0 {
+				field = strings.TrimPrefix(field, "\ufeff")
+			}
+			if strings.HasPrefix(field, "#") {
+				break
+			}
+			ws := words(field)
+			if len(ws) != 1 {
+				return nil, fmt.Errorf("%s line %d: %q is not a single word", name, n+1, field)
+			}
+			if at, used := seenAt[ws[0]]; used {
+				return nil, fmt.Errorf("%s line %d: %q is already on line %d; a word can be in one family only", name, n+1, ws[0], at)
+			}
+			seenAt[ws[0]] = n + 1
+			line = append(line, ws[0])
+		}
+		if len(line) > 0 {
+			lines = append(lines, line)
+		}
+	}
+	return lines, nil
+}
+
+// buildFamilies gives every spelling the model will know the name of its
+// family. Words from the families file come first and are never moved;
+// then label words that are forms of each other are joined; then the forms
+// nobody wrote are added.
+func buildFamilies(lines [][]string, labelWords []string) map[string]string {
+	family := map[string]string{}
+	fixed := map[string]bool{} // placed by the families file
+	alone := map[string]bool{} // kept on its own by the families file
+	var written []string
+	for _, line := range lines {
+		for _, w := range line {
+			family[w], fixed[w] = line[0], true
+			written = append(written, w)
+		}
+		alone[line[0]] = len(line) == 1
+	}
+	for _, w := range labelWords {
+		if _, ok := family[w]; !ok {
+			family[w] = w
+			written = append(written, w)
+		}
+	}
+
+	// Join written words that are forms of each other: add, adds, adding.
+	for _, w := range written {
+		if alone[w] {
+			continue
+		}
+		for _, form := range forms(w) {
+			keep, gone := family[w], family[form]
+			if gone == "" || fixed[form] || gone == keep || (fixed[keep] && fixed[gone]) {
+				continue
+			}
+			if fixed[gone] { // a family from the file keeps its name
+				keep, gone = gone, keep
+			}
+			for spelling, name := range family {
+				if name == gone {
+					family[spelling] = keep
+				}
+			}
+		}
+	}
+
+	// Add the forms nobody wrote. The first family to make a form keeps it.
+	for _, w := range written {
+		if alone[w] {
+			continue
+		}
+		for _, form := range forms(w) {
+			if _, ok := family[form]; !ok {
+				family[form] = family[w]
+			}
+		}
+	}
+	return family
+}
+
+// useFamilies teaches a matcher every spelling of the families it has.
+func (m *matcher) useFamilies(family map[string]string) {
+	for spelling, name := range family {
+		if id, ok := m.index[name]; ok {
+			m.index[spelling] = id
+		}
+	}
+}
+
+// spellings returns the known spellings that are not family names, in
+// alphabetical order.
+func (m *matcher) spellings() []string {
+	var out []string
+	for spelling, id := range m.index {
+		if spelling != m.vocab[id] {
+			out = append(out, spelling)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// runWords prints the families in a model: all of them, or the ones the
+// given words belong to.
+func runWords(modelPath string, ask []string) error {
+	m, _, err := readModel(modelPath)
+	if err != nil {
+		return err
+	}
+	members := make([][]string, len(m.vocab))
+	for _, spelling := range m.spellings() {
+		id := m.index[spelling]
+		members[id] = append(members[id], spelling)
+	}
+	show := func(id int) {
+		fmt.Printf("%-14s %s\n", m.vocab[id], strings.Join(members[id], " "))
+	}
+	if len(ask) == 0 {
+		for id := range m.vocab {
+			show(id)
+		}
+		fmt.Printf("%d word families, %d spellings\n", len(m.vocab), len(m.index))
+		return nil
+	}
+	for _, text := range ask {
+		for _, w := range words(text) {
+			if id, ok := m.index[w]; ok {
+				show(id)
+			} else {
+				fmt.Printf("%-14s (not a word the model knows)\n", w)
+			}
+		}
+	}
+	return nil
+}

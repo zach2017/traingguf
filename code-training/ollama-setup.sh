@@ -15,3 +15,4 @@ go build -o codegen .
 ollama create "$NAME" -f Modelfile
 ./codegen check-ollama "$NAME"
 echo; echo "Ready. Try: ollama run $NAME \"ask for a name and say hello\""
+echo "Ollama answers with each function as it is written. To fill blanks, as in \"count to 20\", use ./run.sh"

@@ -8,7 +8,9 @@ Trains a small sentence labeler from labeled sentences and saves it as `model.gg
 
 All three give the same label for a sentence.
 
-New here? [TUTORIAL.md](TUTORIAL.md) walks through building the model, testing it on your own CPU, and loading it into llama.cpp and Ollama. This README is the reference.
+New here? Open [tutorial.html](tutorial.html) in a browser. It is a beginner's tutorial for both models in this project, with live demos, the math in small steps, a quiz and a certificate. See [The tutorial page](#the-tutorial-page).
+
+[TUTORIAL.md](TUTORIAL.md) is the written walk-through: building the model, testing it on your own CPU, and loading it into llama.cpp and Ollama. This README is the reference.
 
 ## Why build your own model first
 
@@ -189,6 +191,36 @@ To tune this version, change one thing at a time and compare the score:
 
 The [code-training](code-training/README.md) folder applies the same idea to code. It trains a model that writes small Go console programs from labeled example functions, and it loads into Ollama and llama.cpp the same way. It has its own README, scripts, a page for editing function snippets, and a tutorial on how full-size models learn to write code.
 
+The code model has two upgrades that the sentence labeler does not have:
+
+- **Word families.** "counting" counts as "count", and "flip" as "reverse". Regular word forms are made by spelling rules, and words that mean the same are listed in a small file.
+- **Blanks.** A number or quoted text from the request goes into the program: `"count from 5 to 20"` gives a program that counts from 5 to 20.
+
+Its tutorial also compares the model with the big ones, such as Claude and Gemini, and lists eight steps for growing it.
+
+## The tutorial page
+
+Open `tutorial.html` by double-clicking it. Nothing is installed or uploaded. The page needs an internet connection for its styling, typeface and GitHub icon. Without one it still works, with plainer looks.
+
+It has 14 short chapters, shown one at a time:
+
+- what a model and training are, starting with the positive, negative and question sentences
+- how the words vote and how the points are learned, with the numbers on screen
+- code training: labels, the `input:` and `output:` checks, how to label well, and a lab for tuning
+- two upgrades for the code model, word families and blanks, with a demo of each
+- running everything on your own computer, with Ollama and llama.cpp
+- how full-size models learn to write code, and how they differ from this one, with links to the research
+- a map of every file in this folder, and where to learn more
+- a quiz of 16 questions, and a certificate to print or save at 12 or more right (75%)
+
+Pop-ups explain each term and hold the extra detail and the references. There is a light and a dark mode. The colors were checked for contrast and for color-blind readers, and nothing depends on color alone.
+
+The demos train the two sample models in the browser, the same way the Go programs do. In testing, the page and the programs gave the same answer for every request and sentence compared.
+
+**The GitHub button.** Open `tutorial.html` in a text editor, find `const REPO_URL = '';` near the top of the script, and put your repo's address between the quotes. Until then the button opens the list of files instead.
+
+**Progress** (chapter, quiz score, name on the certificate) is kept in the browser's own storage on that computer. Nothing is sent anywhere.
+
 ## Troubleshooting
 
 | Message | Fix |
@@ -217,6 +249,7 @@ The [code-training](code-training/README.md) folder applies the same idea to cod
 | `model.gguf` | The model trained from the sample `training.txt` |
 | `Modelfile` | Loads `model.gguf` into Ollama |
 | `editor.html` | Browser page for editing and testing the training file |
+| `tutorial.html` | Browser tutorial for beginners: both models, the math, labeling, tuning, a quiz and a certificate |
 | `TUTORIAL.md` | Step-by-step guide: build, test on your CPU, load into llama.cpp and Ollama |
 | `code-training/` | The same idea for code: a model that writes small Go programs |
 | `setup`, `run`, `test`, `ollama-setup` | `.sh` for Mac / Linux, `.bat` for Windows |

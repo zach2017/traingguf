@@ -4,7 +4,8 @@ package main
 //
 // The examples file is ordinary Go. A function whose comment has "label:"
 // lines is a training example. Every other declaration is a base helper that
-// is added to a program only when a chosen function uses it.
+// is added to a program only when a chosen function uses it. "blank:" lines
+// mark values a request can change; blanks.go explains them.
 
 import (
 	"bytes"
@@ -24,6 +25,7 @@ type example struct {
 	labels  []string // requests that should produce this function
 	input   []string // lines typed into the program when it is checked
 	output  []string // text the program must then print, in this order
+	blanks  []blank  // values in the function a request can change
 	decl    int      // where the function is in code.decls
 	needs   []int    // other declarations it uses, directly or through helpers
 	imports []string // import lines for all of that, such as `"fmt"`
@@ -104,19 +106,21 @@ func parseSource(name string, src []byte) (*code, error) {
 		if nl := bytes.IndexByte(src[end:], '\n'); nl >= 0 {
 			end += nl
 		}
-		body := strings.TrimRight(string(src[offset(d.Pos()):end]), " \t")
+		start := offset(d.Pos())
+		body := strings.TrimRight(string(src[start:end]), " \t")
 		if doc == nil {
 			c.decls = append(c.decls, body)
 			continue
 		}
-		kept, labels, input, output := splitDoc(string(src[offset(doc.Pos()):offset(doc.End())]))
+		kept, labels, input, output, blankLines := splitDoc(string(src[offset(doc.Pos()):offset(doc.End())]))
 		if kept != "" {
+			start -= len(kept) + 1
 			body = kept + "\n" + body
 		}
 		c.decls = append(c.decls, body)
 		if len(labels) == 0 {
-			if len(input)+len(output) > 0 {
-				return nil, fmt.Errorf("%s: %s has input or output lines but no label lines", name, declName(d))
+			if len(input)+len(output)+len(blankLines) > 0 {
+				return nil, fmt.Errorf("%s: %s has input, output or blank lines but no label lines", name, declName(d))
 			}
 			continue
 		}
@@ -128,6 +132,10 @@ func parseSource(name string, src []byte) (*code, error) {
 			return nil, fmt.Errorf("%s: %s must be written as func %s() with nothing in the brackets and no result, because main calls it that way", name, fn.Name.Name, fn.Name.Name)
 		}
 		ex := example{name: fn.Name.Name, input: input, output: output, decl: at}
+		ex.blanks, err = findBlanks(fn, blankLines, func(p token.Pos) int { return offset(p) - start })
+		if err != nil {
+			return nil, fmt.Errorf("%s: %s: %v", name, ex.name, err)
+		}
 		for _, label := range labels {
 			if len(words(label)) == 0 {
 				return nil, fmt.Errorf("%s: %s has an empty label", name, ex.name)
@@ -215,8 +223,8 @@ func declName(d ast.Decl) string {
 }
 
 // splitDoc separates a comment into the lines to keep in programs and the
-// values of its label, input and output lines.
-func splitDoc(doc string) (kept string, labels, input, output []string) {
+// values of its label, input, output and blank lines.
+func splitDoc(doc string) (kept string, labels, input, output, blanks []string) {
 	blank := func(line string) bool { return strings.TrimSpace(line) == "//" }
 	var lines []string
 	for _, line := range strings.Split(doc, "\n") {
@@ -229,6 +237,8 @@ func splitDoc(doc string) (kept string, labels, input, output []string) {
 			input = append(input, value)
 		case found && key == "output":
 			output = append(output, value)
+		case found && key == "blank":
+			blanks = append(blanks, value)
 		case blank(line) && (len(lines) == 0 || blank(lines[len(lines)-1])):
 			// no blank comment lines at the start or twice in a row
 		default:
@@ -238,7 +248,7 @@ func splitDoc(doc string) (kept string, labels, input, output []string) {
 	for len(lines) > 0 && blank(lines[len(lines)-1]) {
 		lines = lines[:len(lines)-1]
 	}
-	return strings.Join(lines, "\n"), labels, input, output
+	return strings.Join(lines, "\n"), labels, input, output, blanks
 }
 
 // sortedImports orders import lines by package path, as gofmt does.
@@ -255,7 +265,11 @@ func sortedImports(set map[string]bool) []string {
 // program writes a complete Go program: the base main calling the given
 // example functions in order, followed by those functions and the helpers
 // they use.
-func (c *code) program(steps []int) string {
+func (c *code) program(steps []int) string { return c.filled(steps, nil) }
+
+// filled is program with blanks filled in. values[e] holds the new source
+// text for each blank of example e, with "" where the blank keeps its own.
+func (c *code) filled(steps []int, values map[int][]string) string {
 	isStep, others, imports := map[int]bool{}, map[int]bool{}, map[string]bool{}
 	var order []int
 	for _, s := range steps {
@@ -292,8 +306,17 @@ func (c *code) program(steps []int) string {
 		b.WriteString("\t" + c.examples[s].name + "()\n")
 	}
 	b.WriteString("}\n")
+	changed := map[int]string{}
+	for e, v := range values {
+		ex := &c.examples[e]
+		changed[ex.decl] = ex.fillIn(c.decls[ex.decl], v)
+	}
 	for _, d := range order {
-		b.WriteString("\n" + c.decls[d] + "\n")
+		source, ok := changed[d]
+		if !ok {
+			source = c.decls[d]
+		}
+		b.WriteString("\n" + source + "\n")
 	}
 	return b.String()
 }

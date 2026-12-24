@@ -166,7 +166,7 @@ func TestTrainSaveLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, data := prepare(c)
+	m, data := prepare(c, nil)
 	m.train(data)
 	path := filepath.Join(t.TempDir(), "model.gguf")
 	if err := os.WriteFile(path, encode(m, c), 0o644); err != nil {
@@ -243,7 +243,7 @@ func TestReadRequests(t *testing.T) {
 func TestCheckOllama(t *testing.T) {
 	dir := t.TempDir()
 	c := mustParse(t, sampleSource)
-	m, data := prepare(c)
+	m, data := prepare(c, nil)
 	m.train(data)
 	model, requests := filepath.Join(dir, "m.gguf"), filepath.Join(dir, "r.txt")
 	os.WriteFile(model, encode(m, c), 0o644)

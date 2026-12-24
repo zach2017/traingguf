@@ -3,7 +3,8 @@ package main
 // The matcher decides which example function a request is asking for. It is
 // the same word-vote labeler as the main txt2gguf program: every word in the
 // labels gets a weight for every function, and the function with the highest
-// total wins.
+// total wins. Here a "word" is a word family: all its spellings share one
+// row of weights (see families.go).
 
 import (
 	"math"
@@ -23,8 +24,8 @@ type sample struct {
 }
 
 type matcher struct {
-	vocab   []string
-	index   map[string]int
+	vocab   []string       // the name of each word family
+	index   map[string]int // every known spelling -> its family
 	classes int
 	weights []float32 // classes rows of len(vocab)
 }

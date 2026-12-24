@@ -1,0 +1,29 @@
+# Word families: the words on one line count as the same word.
+#
+# The trainer already knows regular word forms. From "count" in a label it
+# makes counts, counted and counting. This file is for the rest:
+#
+#   - Words that mean the same. The first word names the family.
+#   - Words that must stay apart. A line with one word keeps that word on
+#     its own, so the word-form rules can't attach it to another word.
+#
+# Run "./run.sh words" to see every family the model ends up with.
+
+# Words that mean the same in requests for these examples
+reverse flip backwards backward
+repeat echo
+add plus
+hello hi
+quit stop exit
+star asterisk
+text string
+time clock
+celsius centigrade
+
+# "times" would be taken for a form of "time" (the clock). Here it means
+# multiply, so it goes in that family.
+multiply times multiplication
+
+# "evening" would be taken for "even" + "ing". It has nothing to do with
+# even numbers, so it stays on its own.
+evening

@@ -2,8 +2,8 @@
 # Each line: function name<TAB>request
 sayHello	write hello world
 sayHello	print a hello message
-countToTen	list the numbers 1 to 10
-countToTen	counting up to ten
+countUp	list the numbers 1 to 10
+countUp	counting up to ten
 printTriangle	make a triangle out of stars
 printTriangle	star pyramid
 showDateAndTime	tell me the date today
@@ -25,7 +25,7 @@ convertCelsius	convert a temperature
 echoUntilQuit	echo what I type
 echoUntilQuit	keep repeating lines until quit
 sayHello	greeting program
-countToTen	numbers from one through ten
+countUp	numbers from one through ten
 printTriangle	draw stars in a triangle shape
 showDateAndTime	show the clock
 showDateAndTime	which day is it today
@@ -40,3 +40,30 @@ countWords	number of words in my text
 convertCelsius	what is 20 celsius in fahrenheit
 echoUntilQuit	parrot program that repeats me
 echoUntilQuit	loop that reads input until quit
+
+# Added with word families and blanks. These were written before those
+# features were built, to see what they change.
+sayHello	printing a friendly greeting
+sayHello	make the computer say hi
+countUp	count from 5 to 20
+countUp	counts upward and prints each number
+printTriangle	drawing a star triangle 8 rows tall
+printTriangle	stack asterisks into a pyramid
+showDateAndTime	displays the current time
+showDateAndTime	what's the date
+greetByName	asks my name then welcomes me
+greetByName	greets a person after they type their name
+addTwoNumbers	adds a pair of numbers the user enters
+addTwoNumbers	plus calculator for two numbers
+printTimesTable	multiplying a number by one through ten
+printTimesTable	print multiplication tables
+checkEvenOrOdd	checks if numbers are even
+checkEvenOrOdd	tells odd from even
+reverseText	reverses a sentence
+reverseText	flips a word so it reads backward
+countWords	counting words in some text
+countWords	word counter
+convertCelsius	converts temperatures to fahrenheit
+convertCelsius	changing celsius degrees into fahrenheit
+echoUntilQuit	repeats each line I enter
+echoUntilQuit	echoing my typing until I quit

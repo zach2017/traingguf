@@ -49,10 +49,33 @@
     </section>
   </div>
 
+  <section class="mt-10 min-w-0" aria-labelledby="famTitle">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div class="max-w-2xl">
+        <h2 id="famTitle" class="text-lg font-semibold">Word families</h2>
+        <p class="mt-1 text-sm text-slate-600">Words on one line count as the same word, and the first one names the family. A line with one word keeps that word on its own. Regular word forms, such as counts, counted and counting for count, are added for you. This is <span class="code">examples/families.txt</span>.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <input id="famFile" type="file" accept=".txt,text/plain" class="hidden">
+        <button id="famImportBtn" type="button" class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Import families</button>
+        <button id="famExportBtn" type="button" class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100">Export families</button>
+      </div>
+    </div>
+    <div class="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <textarea id="families" aria-label="Word families file" spellcheck="false" autocapitalize="off" rows="12" wrap="off" class="code block w-full resize-y rounded border border-slate-300 bg-white px-3 py-2 text-[13px] leading-6"></textarea>
+      <div class="min-w-0 text-sm">
+        <p id="famCount" class="text-slate-700"></p>
+        <label for="famWord" class="mt-4 block font-medium">Look up a word</label>
+        <input id="famWord" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="for example: flipping" class="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+        <div id="famResult" aria-live="polite" class="mt-2 text-slate-700"></div>
+      </div>
+    </div>
+  </section>
+
   <div class="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2">
     <section class="min-w-0">
       <h2 class="text-lg font-semibold">Try a request</h2>
-      <p class="mt-1 text-sm text-slate-600">Trains on the examples in this page, the same way <span class="code">train</span> does, and shows the program you would get. Add a step to put a second function in the same program.</p>
+      <p class="mt-1 text-sm text-slate-600">Trains on the examples in this page, the same way <span class="code">train</span> does, and shows the program you would get. A number in digits or text in double quotes goes into the function's blanks: try <span class="code">count from 5 to 20</span>. Add a step to put a second function in the same program.</p>
       <form id="tryForm" class="mt-3">
         <div id="steps" class="space-y-2"></div>
         <div class="mt-2 flex gap-2">
@@ -81,7 +104,7 @@
     <pre class="code mt-1 overflow-x-auto border-l-2 border-red-400 bg-white px-3 py-2 text-[13px] leading-6 text-slate-500"><s>// label: greetByName function with bufio reader</s>   names the code, not the wish</pre>
 
     <h3 class="mt-8 font-semibold">Say it several ways</h3>
-    <p class="mt-1 leading-7 text-slate-700">Give each function four to six labels. Change the verb (print, show, display), the noun, and the word forms. The model only matches exact words, so <span class="code">number</span> and <span class="code">numbers</span> are two different words to it, and so are <span class="code">reverse</span> and <span class="code">backwards</span>.</p>
+    <p class="mt-1 leading-7 text-slate-700">Give each function four to six labels. Change the verb (print, show, display) and the noun. The trainer adds the regular forms of every word in a label, so <span class="code">count</span> also covers <span class="code">counts</span>, <span class="code">counted</span> and <span class="code">counting</span>. It does not know that two different words mean the same: <span class="code">reverse</span> and <span class="code">backwards</span> are strangers until a label or the families file brings them together.</p>
     <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">// label: ask for a word and print it backwards
 // label: reverse the text the user types
 // label: read a sentence and show it in reverse
@@ -106,6 +129,25 @@
 // input: 4
 // output: 3 + 4 = 7</pre>
 
+    <h3 class="mt-8 font-semibold">Write the plain form of a word</h3>
+    <p class="mt-1 leading-7 text-slate-700">Word forms are made from the word you write. From <span class="code">count</span> the trainer makes counts, counted and counting. From <span class="code">counting</span> it only makes countings. The rules are the spelling rules from school and they have no dictionary, so they also make words nobody uses, such as helloed. Those cost a few hundred bytes each and do no harm.</p>
+
+    <h3 class="mt-8 font-semibold">Put words that mean the same in the families file</h3>
+    <p class="mt-1 leading-7 text-slate-700">One line per family, the usual word first. Add a word only when people really use it for that job, because every added word is a new way to be wrong: with flip in the reverse family, "flip a coin" now picks <span class="code">reverseText</span>.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">reverse flip backwards backward
+quit stop exit</pre>
+    <p class="mt-2 leading-7 text-slate-700">The spelling rules sometimes join words that only look alike. They would take <span class="code">times</span> for a form of <span class="code">time</span>, and <span class="code">evening</span> for even plus ing. A word that is in the file is never moved, so put such a word in the family where it belongs, or on a line of its own to keep it apart.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">multiply times multiplication
+evening</pre>
+
+    <h3 class="mt-8 font-semibold">Mark a blank only where a value can mean one thing</h3>
+    <p class="mt-1 leading-7 text-slate-700">A <span class="code">blank:</span> line names a number or a piece of text that the code uses once. A request fills it with a number written in digits or with text in double quotes. Values go in from the back: in "count to 20" the 20 fills the last blank. A request with more numbers than the function has blanks is refused, because guessing which ones were meant would give a wrong program without a warning.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">// blank: 1
+// blank: 10
+// blank: 5 min 1 max 40
+// blank: "Hello, world!"</pre>
+    <p class="mt-2 leading-7 text-slate-700">A number blank takes 0 to 1000 unless you set <span class="code">min</span> and <span class="code">max</span>. Text can be 60 characters long. Training runs the function with every number at its smallest and at its largest, and with awkward text, before it accepts the blank. Leave a value alone when a number in the request could mean two things: in "show the 5 times table up to 12", is 5 the table or the last row? That is why <span class="code">printTimesTable</span> has no blank and asks for its number when it runs.</p>
+
     <h3 class="mt-8 font-semibold">Test with requests you did not train on</h3>
     <p class="mt-1 leading-7 text-slate-700">Keep a list of requests in <span class="code">requests.txt</span> that are not labels, and look at the score after every change. When a request fails, add a label that says it differently. Copying the test request into the labels makes the score look better without making the model better.</p>
 
@@ -113,7 +155,7 @@
     <p class="mt-1 leading-7 text-slate-700">Labels and code are stored inside the model file as plain text. Anyone who has the file can read them.</p>
 
     <h3 class="mt-8 font-semibold">What labels cannot fix</h3>
-    <p class="mt-1 leading-7 text-slate-700">The model always answers with one of your functions, unchanged. It ignores word order and any word it has not seen, and it cannot use details from the request: "count to 20" still gives the function that counts to ten. For how full-size models get past these limits, read <span class="code">TUTORIAL.md</span> in this folder.</p>
+    <p class="mt-1 leading-7 text-slate-700">The model always answers with one of your functions. It ignores word order and any word it has not seen. A blank lets a request change one number or one piece of text and nothing else: "count to 20" works, "count to 20 in steps of 2" does not. Inside Ollama and llama.cpp the answer is one stored program, so blanks are not filled there. <span class="code">run.sh</span> and this page fill them after the model has chosen. For how full-size models get past these limits, read <span class="code">TUTORIAL.md</span> in this folder.</p>
   </article>
 </main>
 
@@ -148,7 +190,7 @@ function probabilities(m, feats) {
   const p = [];
   for (let c = 0; c < m.classes; c++) {
     let sum = 0;
-    for (const f of feats) sum += m.weights[c * m.index.size + f] * x;
+    for (const f of feats) sum += m.weights[c * m.vocab.length + f] * x;
     p.push(sum);
   }
   const hi = Math.max(...p);
@@ -157,15 +199,24 @@ function probabilities(m, feats) {
   return p.map(v => v / total);
 }
 
-// labelSets is one list of labels per function.
-function trainMatcher(labelSets) {
+// newMatcher builds an untrained matcher. labelSets is one list of labels
+// per function and familyLines the lines of the families file. The matcher
+// has one row of points per word family and knows every spelling in it.
+function newMatcher(labelSets, familyLines = []) {
+  const labelWords = [...new Set(labelSets.flat().flatMap(words))];
+  const family = buildFamilies(familyLines, labelWords);
+  const vocab = [...new Set(labelWords.map(w => family.get(w)))];
+  const id = new Map(vocab.map((name, i) => [name, i]));
   const index = new Map();
+  for (const [spelling, name] of family) if (id.has(name)) index.set(spelling, id.get(name));
   const data = [];
-  labelSets.forEach((labels, c) => labels.forEach(label => {
-    const feats = words(label).map(w => index.get(w) ?? index.set(w, index.size).get(w));
-    data.push({ c, feats });
-  }));
-  const m = { index, classes: labelSets.length, weights: new Float32Array(labelSets.length * index.size) };
+  labelSets.forEach((labels, c) => labels.forEach(label => data.push({ c, feats: words(label).map(w => index.get(w)) })));
+  return { vocab, index, data, classes: labelSets.length, weights: new Float32Array(labelSets.length * vocab.length) };
+}
+
+function trainMatcher(labelSets, familyLines = []) {
+  const m = newMatcher(labelSets, familyLines);
+  const { data } = m, size = m.vocab.length;
 
   // Fixed seed, so the same examples always give the same model.
   let seed = 1;
@@ -182,7 +233,7 @@ function trainMatcher(labelSets) {
       probabilities(m, ex.feats).forEach((p, c) => {
         const grad = c === ex.c ? p - 1 : p;
         for (const f of ex.feats) {
-          const k = c * index.size + f;
+          const k = c * size + f;
           m.weights[k] = m.weights[k] - LEARN_RATE * (grad * x + L2 * m.weights[k]);
         }
       });
@@ -192,12 +243,234 @@ function trainMatcher(labelSets) {
 }
 
 // Returns the best function and every function's share, or null when no word
-// of the request is known.
+// of the text is known. This is the model's own choice.
 function pick(m, request) {
   const feats = words(request).filter(w => m.index.has(w)).map(w => m.index.get(w));
   if (!feats.length) return null;
   const p = probabilities(m, feats);
   return { best: p.indexOf(Math.max(...p)), p };
+}
+
+// ---------- word families (families.go) ----------
+
+// Joining words get no forms: "the" must not grow into "thing".
+const JOINING = new Set(`the and for you your are was were with that this
+  from have has had not but all any can its their them they then than what
+  when where which who why how into out off over under until each every
+  some more most will would could should there here also just only one two
+  three four five six seven eight nine ten`.split(/\s+/));
+
+// The u of "qu" is not a vowel: quit doubles its t like any short word.
+const isVowel = (w, i) => 'aeiou'.includes(w[i]) && !(w[i] === 'u' && i > 0 && w[i - 1] === 'q');
+
+// A word of one beat that ends consonant, vowel, consonant doubles its last
+// letter before -ed and -ing: flip, stop, sum.
+function doublesLast(w) {
+  const n = w.length;
+  if (isVowel(w, n - 1) || !isVowel(w, n - 2) || isVowel(w, n - 3) || 'wxy'.includes(w[n - 1])) return false;
+  let beats = 0;
+  for (let i = 0; i < n; i++) if (isVowel(w, i) && (i === 0 || !isVowel(w, i - 1))) beats++;
+  return beats === 1;
+}
+
+// forms returns the regular -s, -ed and -ing spellings of a word.
+function forms(w) {
+  const n = w.length;
+  if (n < 3 || JOINING.has(w) || !/^[a-z]+$/.test(w)) return [];
+  if (w.endsWith('ing')) return [w + 's'];
+  if ((w.endsWith('ed') && !w.endsWith('eed')) || (w.endsWith('s') && !w.endsWith('ss'))) return [];
+  const last = w[n - 1], cut = w.slice(0, -1);
+  let s = w + 's', ed = w + 'ed', ing = w + 'ing';
+  if (last === 'y' && !isVowel(w, n - 2)) { s = cut + 'ies'; ed = cut + 'ied'; }
+  else if (last === 'e' && w[n - 2] === 'e') ed = w + 'd';
+  else if (last === 'e') { ed = w + 'd'; ing = cut + 'ing'; }
+  else if ('sxzo'.includes(last) || w.endsWith('ch') || w.endsWith('sh')) s = w + 'es';
+  else if (doublesLast(w)) { ed = w + last + 'ed'; ing = w + last + 'ing'; }
+  return [s, ed, ing];
+}
+
+// parseFamilies reads the text of the families file: one family per line,
+// # starts a comment. Every entry must be one word, listed once.
+function parseFamilies(text) {
+  const lines = [], problems = [], seenAt = new Map();
+  text.replace(/^\ufeff/, '').split(/\r\n?|\n/).forEach((raw, n) => {
+    const line = [];
+    for (const field of raw.trim().split(/\s+/).filter(Boolean)) {
+      if (field.startsWith('#')) break;
+      const ws = words(field);
+      if (ws.length !== 1) { problems.push(`Word families, line ${n + 1}: "${field}" is not a single word.`); return; }
+      if (seenAt.has(ws[0])) { problems.push(`Word families, line ${n + 1}: "${ws[0]}" is already on line ${seenAt.get(ws[0])}. A word can be in one family only.`); return; }
+      seenAt.set(ws[0], n + 1);
+      line.push(ws[0]);
+    }
+    if (line.length) lines.push(line);
+  });
+  return { lines, problems };
+}
+
+// buildFamilies gives every spelling the model will know the name of its
+// family. Words from the families file come first and are never moved; then
+// label words that are forms of each other are joined; then the forms nobody
+// wrote are added.
+function buildFamilies(lines, labelWords) {
+  const family = new Map(), fixed = new Set(), alone = new Set(), written = [];
+  for (const line of lines) {
+    for (const w of line) { family.set(w, line[0]); fixed.add(w); written.push(w); }
+    if (line.length === 1) alone.add(line[0]);
+  }
+  for (const w of labelWords) if (!family.has(w)) { family.set(w, w); written.push(w); }
+
+  for (const w of written) {
+    if (alone.has(w)) continue;
+    for (const form of forms(w)) {
+      let keep = family.get(w), gone = family.get(form);
+      if (gone === undefined || fixed.has(form) || gone === keep || (fixed.has(keep) && fixed.has(gone))) continue;
+      if (fixed.has(gone)) [keep, gone] = [gone, keep]; // a family from the file keeps its name
+      for (const [spelling, name] of family) if (name === gone) family.set(spelling, keep);
+    }
+  }
+  for (const w of written) {
+    if (alone.has(w)) continue;
+    for (const form of forms(w)) if (!family.has(form)) family.set(form, family.get(w));
+  }
+  return family;
+}
+
+// ---------- blanks (blanks.go) ----------
+
+const BLANK_MIN = 0, BLANK_MAX = 1000, BLANK_CEILING = 1000000, TEXT_MAX = 60;
+const GO_STRING = /^"(?:[^"\\\n]|\\(?:[abfnrtv\\"]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|[0-7]{3}))+"$/;
+const PRINTABLE = /^[\p{L}\p{M}\p{N}\p{P}\p{S} ]+$/u;
+
+// A number written in digits, or null. Over nine digits is too large to use.
+function wholeNumber(s) {
+  if (!/^[0-9]+$/.test(s)) return null;
+  s = s.replace(/^0+/, '');
+  return s.length > 9 ? BLANK_CEILING + 1 : Number(s || '0');
+}
+
+// parseBlankLine reads the value of a "blank:" line.
+function parseBlankLine(line) {
+  const bad = { problem: `blank ${line}: write a whole number, such as 10 or 5 min 1 max 40, or text in double quotes, such as "Hello".` };
+  if (line.startsWith('"')) return GO_STRING.test(line) ? { literal: line, text: true } : bad;
+  const fields = line.trim().split(/\s+/).filter(Boolean);
+  const value = wholeNumber(fields[0] || '');
+  if (fields.length % 2 === 0 || value === null) return bad;
+  const b = { literal: String(value), text: false, min: BLANK_MIN, max: BLANK_MAX };
+  for (let i = 1; i < fields.length; i += 2) {
+    const limit = wholeNumber(fields[i + 1]);
+    if (limit !== null && fields[i] === 'min') b.min = limit;
+    else if (limit !== null && fields[i] === 'max') b.max = limit;
+    else return bad;
+  }
+  if (b.max > BLANK_CEILING) return { problem: `blank ${line}: max can be ${BLANK_CEILING} at most.` };
+  if (value < b.min || value > b.max) return { problem: `blank ${line}: the function's own number must be between its min (${b.min}) and max (${b.max}).` };
+  return b;
+}
+
+// locateBlanks finds each blank of an example in its code: a number or a
+// piece of text that the code uses exactly once.
+function locateBlanks(ex) {
+  const code = ex.code.replace(/\s+$/, ''), bare = blank(code).bare;
+  const blanks = [], problems = [], listed = new Set();
+  for (const line of (ex.blanks || []).map(l => l.trim()).filter(Boolean)) {
+    const b = parseBlankLine(line);
+    if (b.problem) { problems.push(b.problem); continue; }
+    if (listed.has(b.literal)) { problems.push(`blank ${b.literal} is listed twice.`); continue; }
+    listed.add(b.literal);
+    const at = [];
+    if (b.text) {
+      const shape = '"' + ' '.repeat(b.literal.length - 2) + '"';
+      for (let i = code.indexOf(b.literal); i >= 0; i = code.indexOf(b.literal, i + 1)) {
+        if (bare.substr(i, shape.length) === shape) at.push(i); // a whole string in the code, not part of one
+      }
+    } else {
+      for (const m of bare.matchAll(new RegExp(`(?<![\\w.])${b.literal}(?![\\w.])`, 'g'))) at.push(m.index);
+    }
+    if (!at.length) problems.push(`blank ${b.literal} is not in the function's code. A blank must be a value the code uses.`);
+    else if (at.length > 1) problems.push(`blank ${b.literal} is in the code ${at.length} times. Put it in a variable so it is written once.`);
+    else blanks.push({ text: b.text, at: at[0], size: b.literal.length, min: b.min, max: b.max });
+  }
+  return { blanks, problems };
+}
+
+const numbersIn = request => words(request).filter(w => wholeNumber(w) !== null);
+
+// quotedIn returns the pieces of text a request puts in double quotes,
+// straight or curly, and the request without them. Words inside quotes are
+// something to print, not something to do, so they stay out of the vote.
+function quotedIn(request) {
+  const quoted = [];
+  let rest = '', open = false, start = 0, end = 0;
+  for (let i = 0; i < request.length; i++) {
+    const ch = request[i];
+    if (ch !== '"' && ch !== '\u201c' && ch !== '\u201d') continue;
+    if (open) {
+      const text = request.slice(start, i).trim();
+      if (text) quoted.push(text);
+      end = i + 1;
+    } else {
+      rest += request.slice(end, i) + ' ';
+      start = i + 1;
+    }
+    open = !open;
+  }
+  return { quoted, rest: rest + (open ? request.slice(start - 1) : request.slice(end)) };
+}
+
+const quoteText = text => '"' + text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+
+// fillBlanks works out what goes into a function's blanks for one request.
+// It returns { values, note }: the new text for each blank, or '' where the
+// blank keeps its own value. Values go in from the back: the last number in
+// the request fills the last number blank. More values than blanks is
+// refused with { problem }.
+function fillBlanks(name, source, blanks, request) {
+  if (!blanks.length) return { values: null, note: '' };
+  const values = blanks.map(() => '');
+  const { quoted, rest } = quotedIn(request);
+  for (const kind of [
+    { text: false, found: numbersIn(rest), one: 'numbers', many: 'numbers' },
+    { text: true, found: quoted, one: 'text', many: 'pieces of text in quotes' },
+  ]) {
+    let slots = blanks.map((b, i) => i).filter(i => blanks[i].text === kind.text);
+    if (!slots.length) continue;
+    if (kind.found.length > slots.length) {
+      const room = slots.length > 1 ? `${slots.length} blanks` : '1 blank';
+      return { problem: `${name} has ${room} for ${kind.one}, but the request has ${kind.found.length} ${kind.many} (${kind.found.join(', ')}); leave only what should go into the program` };
+    }
+    slots = slots.slice(slots.length - kind.found.length);
+    for (let i = 0; i < kind.found.length; i++) {
+      const b = blanks[slots[i]], found = kind.found[i];
+      if (b.text) {
+        const n = [...found].length;
+        if (n > TEXT_MAX) return { problem: `the text for ${name} can be ${TEXT_MAX} characters at most; this one has ${n}` };
+        if (!PRINTABLE.test(found)) return { problem: `the text for ${name} can have letters, numbers, spaces and punctuation only` };
+        values[slots[i]] = quoteText(found);
+        continue;
+      }
+      const n = wholeNumber(found);
+      if (n < b.min || n > b.max) {
+        return { problem: `${name} takes a number from ${b.min} to ${b.max} where it has ${source.substr(b.at, b.size)}; ${found} is outside that` };
+      }
+      values[slots[i]] = String(n);
+    }
+  }
+  const notes = blanks.map((b, i) => {
+    const was = source.substr(b.at, b.size);
+    if (values[i] === '' || values[i] === was) { values[i] = ''; return was + ' kept'; }
+    return was + ' -> ' + values[i];
+  });
+  return { values, note: 'blanks: ' + notes.join(', ') };
+}
+
+// fillIn returns a function's source with new values in its blanks.
+function fillIn(source, blanks, values) {
+  const order = blanks.map((b, i) => i).sort((a, b) => blanks[b].at - blanks[a].at);
+  for (const i of order) {
+    if (values[i] !== '') source = source.slice(0, blanks[i].at) + values[i] + source.slice(blanks[i].at + blanks[i].size);
+  }
+  return source;
 }
 
 // ---------- reading Go source (code.go) ----------
@@ -287,10 +560,10 @@ function parseDecls(text) {
 }
 
 // splitDoc separates a comment into the lines to keep in programs and the
-// values of its label, input and output lines.
+// values of its label, input, output and blank lines.
 function splitDoc(doc) {
   const isBlank = l => l.trim() === '//';
-  const kept = [], labels = [], input = [], output = [];
+  const kept = [], labels = [], input = [], output = [], blanks = [];
   for (const line of doc) {
     const body = line.replace(/^\/\//, '').trim();
     const at = body.indexOf(':');
@@ -298,11 +571,12 @@ function splitDoc(doc) {
     if (at >= 0 && key === 'label') labels.push(value);
     else if (at >= 0 && key === 'input') input.push(value);
     else if (at >= 0 && key === 'output') output.push(value);
+    else if (at >= 0 && key === 'blank') blanks.push(value);
     else if (isBlank(line) && (!kept.length || isBlank(kept[kept.length - 1]))) continue;
     else kept.push(line);
   }
   while (kept.length && isBlank(kept[kept.length - 1])) kept.pop();
-  return { kept, labels, input, output };
+  return { kept, labels, input, output, blanks };
 }
 
 // parseFile reads an examples file into base helpers and labeled functions.
@@ -310,8 +584,8 @@ function parseFile(text) {
   const { decls, imports, problems } = parseDecls(text);
   const helpers = [], examples = [];
   for (const d of decls) {
-    const { kept, labels, input, output } = splitDoc(d.doc);
-    if (d.kind === 'func' && labels.length) examples.push({ code: [...kept, ...d.body].join('\n'), labels, input, output });
+    const { kept, labels, input, output, blanks } = splitDoc(d.doc);
+    if (d.kind === 'func' && labels.length) examples.push({ code: [...kept, ...d.body].join('\n'), labels, input, output, blanks });
     else helpers.push([...d.doc, ...d.body].join('\n'));
   }
   return { helpers: helpers.join('\n\n'), examples, imports, problems };
@@ -378,12 +652,14 @@ function buildPlan(data) {
     }
     return seen;
   });
-  return { units, names, ofExample, needs };
+  const blanks = data.examples.map(ex => locateBlanks(ex).blanks);
+  return { units, names, ofExample, needs, blanks };
 }
 
 // program writes a complete Go program: the base main calling the chosen
 // functions in order, then those functions, then the helpers they use.
-function program(plan, steps) {
+// values maps an example to the new text for each of its blanks.
+function program(plan, steps, values = new Map()) {
   const first = [], needed = new Set(), imports = new Set();
   for (const s of steps) {
     if (!first.includes(plan.ofExample[s])) first.push(plan.ofExample[s]);
@@ -398,7 +674,32 @@ function program(plan, steps) {
   if (lines.length === 1) out += `import ${lines[0]}\n\n`;
   else if (lines.length > 1) out += `import (\n\t${lines.join('\n\t')}\n)\n\n`;
   out += 'func main() {\n' + steps.map(s => `\t${plan.names[s]}()\n`).join('') + '}\n';
-  return out + order.map(u => '\n' + plan.units[u].text + '\n').join('');
+  const changed = new Map();
+  for (const [e, v] of values) changed.set(plan.ofExample[e], fillIn(plan.units[plan.ofExample[e]].text, plan.blanks[e], v));
+  return out + order.map(u => '\n' + (changed.get(u) ?? plan.units[u].text) + '\n').join('');
+}
+
+// writeProgram turns requests into one program, as "write" does: it picks a
+// function for each request and fills that function's blanks. It returns
+// { text, notes } or { problem }.
+function writeProgram(m, plan, requests) {
+  const steps = [], notes = [], values = new Map();
+  for (const request of requests) {
+    const found = pick(m, quotedIn(request).rest); // quoted words are something to print, so they don't vote
+    if (!found) return { problem: `I don't know how to write "${request}" yet: none of its words appear in the labels.`, unknown: true };
+    const e = found.best, text = plan.units[plan.ofExample[e]].text;
+    const filled = fillBlanks(plan.names[e], text, plan.blanks[e], request);
+    if (filled.problem) return { problem: filled.problem };
+    if (filled.values) {
+      if (values.has(e) && values.get(e).join('\n') !== filled.values.join('\n')) {
+        return { problem: `one program can use ${plan.names[e]} with one set of values, but "${request}" asks for different ones` };
+      }
+      values.set(e, filled.values);
+    }
+    steps.push(e);
+    notes.push({ request, found, blanks: filled.note });
+  }
+  return { text: program(plan, steps, values), notes, steps };
 }
 
 const FILE_HEADER = `// Training data for the code writer.
@@ -407,6 +708,10 @@ const FILE_HEADER = `// Training data for the code writer.
 // requests that should produce that function. Training types the "input:"
 // lines into the finished program and checks that it prints the "output:"
 // lines, in order.
+//
+// A "blank:" line names a number or a piece of text in the function that a
+// request can change: "count to 20" puts 20 where countUp has 10. Training
+// also runs the function with each number at its smallest and largest.
 //
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
@@ -431,6 +736,7 @@ function serializeFile(data) {
     const comment = code.slice(0, Math.max(split, 0));
     if (comment.length) comment.push('//');
     for (const l of ex.labels) comment.push('// label: ' + l.trim());
+    for (const l of ex.blanks || []) if (l.trim()) comment.push('// blank: ' + l.trim());
     for (const l of ex.input) comment.push(('// input: ' + l.trim()).trimEnd());
     for (const l of ex.output) comment.push(('// output: ' + l.trim()).trimEnd());
     out += '\n' + [...comment, ...code.slice(Math.max(split, 0))].join('\n') + '\n';
@@ -442,6 +748,7 @@ function serializeFile(data) {
 // whole file), and hints that are worth a look.
 function findProblems(data, plan) {
   const problems = [], hints = [];
+  parseFamilies(data.families || '').problems.forEach(text => problems.push({ at: -1, text }));
   const helperCheck = parseDecls(data.helpers);
   helperCheck.problems.forEach(p => problems.push({ at: -1, text: 'Base helpers, ' + p[0].toLowerCase() + p.slice(1) }));
   helperCheck.decls.forEach(d => {
@@ -467,6 +774,7 @@ function findProblems(data, plan) {
       seenLabel.set(labelKey(label), i);
     }
     if (!ex.output.some(l => l.trim())) hints.push({ at: i, text: `${name} has no output line, so training only checks that it runs.` });
+    locateBlanks(ex).problems.forEach(text => problems.push({ at: i, text: `${name}: ${text}` }));
   });
   return { problems, hints };
 }
@@ -479,6 +787,10 @@ const SAMPLE = String.raw`// Training data for the code writer.
 // requests that should produce that function. Training types the "input:"
 // lines into the finished program and checks that it prints the "output:"
 // lines, in order.
+//
+// A "blank:" line names a number or a piece of text in the function that a
+// request can change: "count to 20" puts 20 where countUp has 10. Training
+// also runs the function with each number at its smallest and largest.
 //
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
@@ -529,32 +841,37 @@ func askNumber(question string) int {
 // label: write a hello world program
 // label: show a greeting on the screen
 // label: display a welcome message
+// blank: "Hello, world!"
 // output: Hello, world!
 func sayHello() {
 	fmt.Println("Hello, world!")
 }
 
-// countToTen prints the numbers from 1 to 10, one per line.
+// countUp prints the whole numbers from a first number up to a last
+// number, one per line.
 //
 // label: count from 1 to 10
 // label: print the numbers one to ten
 // label: show a list of numbers from 1 up to 10
 // label: count to ten
 // label: counting numbers
+// blank: 1
+// blank: 10
 // output: 1
 // output: 10
-func countToTen() {
+func countUp() {
 	for number := 1; number <= 10; number++ {
 		fmt.Println(number)
 	}
 }
 
-// printTriangle draws a triangle of stars, five rows tall.
+// printTriangle draws a triangle of stars, one more star on each row.
 //
 // label: print a triangle of stars
 // label: draw a triangle made of stars
 // label: show a star pattern
 // label: print a pyramid shape with asterisks
+// blank: 5 min 1 max 40
 // output: *
 // output: *****
 func printTriangle() {
@@ -709,13 +1026,44 @@ func echoUntilQuit() {
 }
 `;
 
+const SAMPLE_FAMILIES = String.raw`# Word families: the words on one line count as the same word.
+#
+# The trainer already knows regular word forms. From "count" in a label it
+# makes counts, counted and counting. This file is for the rest:
+#
+#   - Words that mean the same. The first word names the family.
+#   - Words that must stay apart. A line with one word keeps that word on
+#     its own, so the word-form rules can't attach it to another word.
+#
+# Run "./run.sh words" to see every family the model ends up with.
+
+# Words that mean the same in requests for these examples
+reverse flip backwards backward
+repeat echo
+add plus
+hello hi
+quit stop exit
+star asterisk
+text string
+time clock
+celsius centigrade
+
+# "times" would be taken for a form of "time" (the clock). Here it means
+# multiply, so it goes in that family.
+multiply times multiplication
+
+# "evening" would be taken for "even" + "ing". It has nothing to do with
+# even numbers, so it stays on its own.
+evening
+`;
+
 const NEW_FUNCTION = `// newFunction says what it does in one sentence.
 func newFunction() {
 	fmt.Println("Hello!")
 }`;
 
 const $ = id => document.getElementById(id);
-const state = { helpers: '', examples: [], imports: [], selected: 0, dirty: false, fileName: 'functions.go', trained: null, steps: [''], plan: null, found: null };
+const state = { helpers: '', examples: [], imports: [], families: SAMPLE_FAMILIES, selected: 0, dirty: false, fileName: 'functions.go', trained: null, table: null, steps: [''], plan: null, found: null };
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -733,6 +1081,7 @@ function say(message, isError) {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function setData(parsed, fileName) {
+  parsed.examples.forEach(ex => { ex.blanks ??= []; });
   Object.assign(state, { helpers: parsed.helpers, examples: parsed.examples, imports: parsed.imports, selected: 0, dirty: false, fileName, steps: [''] });
   refresh();
   renderEditor();
@@ -754,7 +1103,57 @@ function refresh() {
   $('tryResult').replaceChildren();
   $('checkResult').replaceChildren();
   renderList();
+  renderFamilies();
 }
+
+const labelSets = () => state.examples.map(ex => usableLabels(ex.labels));
+
+// The families panel: how many there are, and which family a word is in.
+function renderFamilies() {
+  state.table = state.found.problems.length ? null : newMatcher(labelSets(), parseFamilies(state.families).lines);
+  $('famCount').textContent = state.table
+    ? `${state.table.vocab.length} word families, known in ${state.table.index.size} spellings.`
+    : 'Fix the problems listed under the functions to see the families.';
+  lookUp();
+}
+
+function lookUp() {
+  const table = state.table, ws = words($('famWord').value);
+  if (!ws.length || !table) return $('famResult').replaceChildren();
+  $('famResult').replaceChildren(...ws.map(w => {
+    const p = el('p', 'mt-1');
+    if (!table.index.has(w)) {
+      p.append(el('span', 'code', w), ' is not a word the model knows.');
+      return p;
+    }
+    const id = table.index.get(w);
+    const others = [...table.index].filter(([spelling, i]) => i === id && spelling !== table.vocab[id]).map(([spelling]) => spelling).sort();
+    p.append(el('span', 'code', w), ' is in the family ', el('strong', 'code font-semibold text-slate-900', table.vocab[id]),
+      others.length ? ', with ' : '.', el('span', 'code text-slate-600', others.join(' ')));
+    return p;
+  }));
+}
+
+$('families').value = state.families;
+$('families').oninput = () => { state.families = $('families').value; changed(); };
+$('famWord').oninput = lookUp;
+$('famImportBtn').onclick = () => $('famFile').click();
+$('famFile').onchange = async () => {
+  const file = $('famFile').files[0];
+  $('famFile').value = '';
+  if (!file) return;
+  state.families = $('families').value = (await file.text()).replace(/\r\n?/g, '\n');
+  changed();
+  say(`Imported the word families from ${file.name}.`);
+};
+$('famExportBtn').onclick = () => {
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([state.families.replace(/\s*$/, '\n')], { type: 'text/plain' }));
+  link.download = 'families.txt';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  say('Exported families.txt. Move it into the examples folder, next to functions.go, then train.');
+};
 
 function renderList() {
   const { plan, found } = state;
@@ -870,12 +1269,13 @@ function renderEditor() {
     return;
   }
   const box = codeBox(ex.code, 'Function code', value => { ex.code = value; changed(); });
-  // Label, input and output lines pasted in with the code move to their rows.
+  // Label, blank, input and output lines pasted in with the code move to their rows.
   box.onchange = () => {
     const code = ex.code.split('\n');
     const split = Math.max(code.findIndex(l => !l.startsWith('//')), 0);
-    const { kept, labels, input, output } = splitDoc(code.slice(0, split));
-    if (!labels.length && !input.length && !output.length) return;
+    const { kept, labels, input, output, blanks } = splitDoc(code.slice(0, split));
+    if (!labels.length && !input.length && !output.length && !blanks.length) return;
+    ex.blanks.push(...blanks);
     ex.labels.push(...labels);
     ex.input.push(...input);
     ex.output.push(...output);
@@ -886,6 +1286,8 @@ function renderEditor() {
   editor.replaceChildren(
     heading('Labels', 'Requests that should produce this function. Each is a comment line above it in the file.'),
     lineRows(ex, 'labels', '// label:', 'a request, such as: ask for a name and say hello', 'Add a label'),
+    heading('Blanks', 'Values in the code that a request can change: a number, such as 10, or text in double quotes. Add min and max to limit a number: 5 min 1 max 40.'),
+    lineRows(ex, 'blanks', '// blank:', 'a value the code uses once, such as 10', 'Add a blank'),
     heading('Check', 'Training types the input lines into the program, then looks for the output lines in what it prints.'),
     lineRows(ex, 'input', '// input:', 'one line the user would type', 'Add an input line'),
     lineRows(ex, 'output', '// output:', 'text the program must print', 'Add an output line'),
@@ -895,7 +1297,7 @@ function renderEditor() {
 }
 
 $('addBtn').onclick = () => {
-  state.examples.push({ code: NEW_FUNCTION, labels: [''], input: [], output: ['Hello!'] });
+  state.examples.push({ code: NEW_FUNCTION, labels: [''], blanks: [], input: [], output: ['Hello!'] });
   state.selected = state.examples.length - 1;
   changed();
   renderEditor();
@@ -928,8 +1330,9 @@ $('file').onchange = async () => {
 
 $('sampleBtn').onclick = () => {
   if (!replaceOK()) return;
+  state.families = $('families').value = SAMPLE_FAMILIES;
   setData(parseFile(SAMPLE), 'functions.go');
-  say('Loaded the sample functions.');
+  say('Loaded the sample functions and word families.');
 };
 
 $('exportBtn').onclick = () => {
@@ -948,7 +1351,7 @@ $('exportBtn').onclick = () => {
 
 function trained() {
   if (state.found.problems.length) return null;
-  state.trained ??= trainMatcher(state.examples.map(ex => usableLabels(ex.labels)));
+  state.trained ??= trainMatcher(labelSets(), parseFamilies(state.families).lines);
   return state.trained;
 }
 
@@ -989,21 +1392,20 @@ $('tryForm').onsubmit = e => {
   const requests = state.steps.map(s => s.trim()).filter(Boolean);
   if (!requests.length) return result.replaceChildren(el('p', 'text-red-800', 'Type a request first.'));
 
-  const notes = [], steps = [];
-  for (const request of requests) {
-    const found = pick(model, request);
-    if (!found) {
-      return result.replaceChildren(el('p', 'text-red-800', `I don't know how to write "${request}" yet: none of its words appear in the labels. Add a function for it, or a label that uses those words.`));
-    }
+  const written = writeProgram(model, state.plan, requests);
+  if (written.problem) {
+    return result.replaceChildren(el('p', 'text-red-800', written.problem + (written.unknown ? ' Add a function for it, or a label that uses those words.' : '.')));
+  }
+  const notes = written.notes.map(({ request, found, blanks }) => {
     let second = (found.best + 1) % found.p.length;
     found.p.forEach((v, i) => { if (i !== found.best && v > found.p[second]) second = i; });
     const note = el('p', 'text-slate-700');
     note.append(`"${request}" picks `, el('strong', 'code font-semibold text-slate-900', state.plan.names[found.best]),
       `, ${(100 * found.p[found.best]).toFixed(0)}% match (next closest: ${state.plan.names[second]}, ${(100 * found.p[second]).toFixed(0)}%)`);
-    notes.push(note);
-    steps.push(found.best);
-  }
-  const text = program(state.plan, steps);
+    if (blanks) note.append(el('span', 'code block text-[13px] text-teal-800', blanks));
+    return note;
+  });
+  const text = written.text;
   const pre = el('pre', 'code mt-3 max-h-[32rem] overflow-auto rounded border border-slate-300 bg-white p-3 text-[13px] leading-6', text);
   pre.tabIndex = 0;
   pre.setAttribute('aria-label', 'The program');

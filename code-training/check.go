@@ -2,7 +2,9 @@ package main
 
 // Proving that the programs work: every example's program is compiled, then
 // run with the example's input lines, and its output is compared with the
-// example's output lines.
+// example's output lines. A function with blanks is also compiled and run
+// with every number at its smallest and at its largest, and with awkward
+// text, so a filled-in program is not a leap of faith.
 
 import (
 	"context"
@@ -31,12 +33,27 @@ func (c *code) verify(log io.Writer) error {
 	}
 	defer os.RemoveAll(dir)
 
-	// One small program per example, all in one throwaway module.
+	// One small program per example, all in one throwaway module, plus two
+	// more for each example with blanks.
+	type try struct {
+		ex     int
+		name   string
+		values []string // what the blanks are set to; nil for the example as written
+	}
+	var tries []try
 	files := map[string]string{"go.mod": "module check\n\ngo 1.21\n"}
-	names := make([]string, len(c.examples))
 	for i, ex := range c.examples {
-		names[i] = fmt.Sprintf("p%02d_%s", i+1, ex.name)
-		files[filepath.Join(names[i], "main.go")] = c.program([]int{i})
+		name := fmt.Sprintf("p%02d_%s", i+1, ex.name)
+		tries = append(tries, try{i, name, nil})
+		files[filepath.Join(name, "main.go")] = c.program([]int{i})
+		if len(ex.blanks) == 0 {
+			continue
+		}
+		for j, values := range ex.edgeValues() {
+			edge := name + []string{"-low", "-high"}[j]
+			tries = append(tries, try{i, edge, values})
+			files[filepath.Join(edge, "main.go")] = c.filled([]int{i}, map[int][]string{i: values})
+		}
 	}
 	bin := filepath.Join(dir, "bin")
 	if err := os.Mkdir(bin, 0o755); err != nil {
@@ -52,7 +69,7 @@ func (c *code) verify(log io.Writer) error {
 		}
 	}
 
-	fmt.Fprintf(log, "checking %d programs: compiling...\n", len(c.examples))
+	fmt.Fprintf(log, "checking %d programs: compiling...\n", len(tries))
 	for _, args := range [][]string{{"vet", "./..."}, {"build", "-o", bin, "./..."}} {
 		cmd := exec.Command("go", args...)
 		cmd.Dir = dir
@@ -62,9 +79,10 @@ func (c *code) verify(log io.Writer) error {
 		}
 	}
 
-	fmt.Fprintf(log, "checking %d programs: running each with its input...\n", len(c.examples))
-	for i, ex := range c.examples {
-		exe := filepath.Join(bin, names[i])
+	fmt.Fprintf(log, "checking %d programs: running each with its input...\n", len(tries))
+	for _, t := range tries {
+		ex := c.examples[t.ex]
+		exe := filepath.Join(bin, t.name)
 		if runtime.GOOS == "windows" {
 			exe += ".exe"
 		}
@@ -79,11 +97,17 @@ func (c *code) verify(log io.Writer) error {
 		timedOut := ctx.Err() != nil
 		cancel()
 		printed := strings.ReplaceAll(string(out), "\r\n", "\n")
+		who := ex.name
+		if t.values != nil {
+			who += " with its blanks set to " + strings.Join(t.values, " and ")
+		}
 		switch {
 		case timedOut:
-			return fmt.Errorf("%s was still running after %v; check for a loop that never ends", ex.name, checkTimeout)
+			return fmt.Errorf("%s was still running after %v; check for a loop that never ends", who, checkTimeout)
 		case err != nil:
-			return fmt.Errorf("%s stopped with an error (%v). It printed:\n%s", ex.name, err, printed)
+			return fmt.Errorf("%s stopped with an error (%v). It printed:\n%s", who, err, tail(printed))
+		case t.values != nil:
+			continue // the output lines describe the example as written
 		}
 		typed, rest := "with nothing typed in", printed
 		if len(ex.input) > 0 {
@@ -106,11 +130,25 @@ func (c *code) verify(log io.Writer) error {
 
 var (
 	packageLine = regexp.MustCompile(`(?m)^# .*\n`)
-	programPath = regexp.MustCompile(`(?:\./)?p\d+_(\w+)[/\\]main\.go:(\d+):(?:\d+:)?`)
+	programPath = regexp.MustCompile(`(?:\./)?p\d+_(\w+)(-\w+)?[/\\]main\.go:(\d+):(?:\d+:)?`)
 )
+
+// tail keeps the end of long output, where the error is.
+func tail(printed string) string {
+	if lines := strings.Split(printed, "\n"); len(lines) > 12 {
+		return "...\n" + strings.Join(lines[len(lines)-12:], "\n")
+	}
+	return printed
+}
 
 // readable turns the compiler's file names into function names.
 func readable(out string) string {
 	out = packageLine.ReplaceAllString(out, "")
-	return strings.TrimSpace(programPath.ReplaceAllString(out, "  $1 (line $2 of its program):"))
+	return strings.TrimSpace(programPath.ReplaceAllStringFunc(out, func(found string) string {
+		m := programPath.FindStringSubmatch(found)
+		if m[2] != "" {
+			return fmt.Sprintf("  %s with its blanks filled in (line %s of its program):", m[1], m[3])
+		}
+		return fmt.Sprintf("  %s (line %s of its program):", m[1], m[3])
+	}))
 }

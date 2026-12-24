@@ -2,6 +2,7 @@
 rem run.bat                             chat: describe a program, see it, run it
 rem run.bat "request" ["request" ...]   write one program, save it as generated\main.go, run it
 rem run.bat write "request" [...]       only print the program:  run.bat write "say hello" > hello.go
+rem run.bat words [word ...]            list the word families the model knows, or look words up
 setlocal
 cd /d "%~dp0"
 set "PATH=%PATH%;%ProgramFiles%\Go\bin"
@@ -19,6 +20,7 @@ if errorlevel 1 exit /b 1
 
 if "%~1"=="" goto chat
 if /i "%~1"=="write" goto write
+if /i "%~1"=="words" goto write
 codegen.exe run %*
 exit /b %errorlevel%
 

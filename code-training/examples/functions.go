@@ -5,6 +5,10 @@
 // lines into the finished program and checks that it prints the "output:"
 // lines, in order.
 //
+// A "blank:" line names a number or a piece of text in the function that a
+// request can change: "count to 20" puts 20 where countUp has 10. Training
+// also runs the function with each number at its smallest and largest.
+//
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
 //
@@ -54,32 +58,37 @@ func askNumber(question string) int {
 // label: write a hello world program
 // label: show a greeting on the screen
 // label: display a welcome message
+// blank: "Hello, world!"
 // output: Hello, world!
 func sayHello() {
 	fmt.Println("Hello, world!")
 }
 
-// countToTen prints the numbers from 1 to 10, one per line.
+// countUp prints the whole numbers from a first number up to a last
+// number, one per line.
 //
 // label: count from 1 to 10
 // label: print the numbers one to ten
 // label: show a list of numbers from 1 up to 10
 // label: count to ten
 // label: counting numbers
+// blank: 1
+// blank: 10
 // output: 1
 // output: 10
-func countToTen() {
+func countUp() {
 	for number := 1; number <= 10; number++ {
 		fmt.Println(number)
 	}
 }
 
-// printTriangle draws a triangle of stars, five rows tall.
+// printTriangle draws a triangle of stars, one more star on each row.
 //
 // label: print a triangle of stars
 // label: draw a triangle made of stars
 // label: show a star pattern
 // label: print a pyramid shape with asterisks
+// blank: 5 min 1 max 40
 // output: *
 // output: *****
 func printTriangle() {

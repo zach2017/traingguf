@@ -1,0 +1,281 @@
+package main
+
+// Blanks: values in an example function that a request can change.
+//
+// A "blank:" line in a function's comment names a number or a piece of text
+// in the function's code:
+//
+//	// blank: 10
+//	// blank: 5 min 1 max 40
+//	// blank: "Hello, world!"
+//
+// The model still only chooses the function. Filling a blank is ordinary
+// program code: it copies a number written in digits, or text written in
+// double quotes, from the request into the function.
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+const (
+	blankMin     = 0       // the smallest number a blank takes unless it says "min"
+	blankMax     = 1000    // the largest number a blank takes unless it says "max"
+	blankCeiling = 1000000 // the largest "max" a blank may ask for
+	textMax      = 60      // the longest text a blank takes, in characters
+)
+
+// blank is one value a request can replace.
+type blank struct {
+	text     bool // a piece of text; otherwise a whole number
+	at, size int  // where the value is in the function's source
+	min, max int  // the numbers allowed
+}
+
+// parseBlank reads the value of a "blank:" line. It returns the value as it
+// is written in the code and, for numbers, the smallest and largest allowed.
+func parseBlank(line string) (literal string, b blank, err error) {
+	bad := fmt.Errorf("blank %q: write a whole number, such as 10 or 5 min 1 max 40, or text in double quotes, such as \"Hello\"", line)
+	if strings.HasPrefix(line, `"`) {
+		if text, err := strconv.Unquote(line); err != nil || text == "" {
+			return "", b, bad
+		}
+		return line, blank{text: true}, nil
+	}
+	fields := strings.Fields(line)
+	if len(fields) == 0 || len(fields)%2 == 0 {
+		return "", b, bad
+	}
+	b = blank{min: blankMin, max: blankMax}
+	value, ok := wholeNumber(fields[0])
+	if !ok {
+		return "", b, bad
+	}
+	for i := 1; i < len(fields); i += 2 {
+		limit, ok := wholeNumber(fields[i+1])
+		switch {
+		case ok && fields[i] == "min":
+			b.min = limit
+		case ok && fields[i] == "max":
+			b.max = limit
+		default:
+			return "", b, bad
+		}
+	}
+	switch {
+	case b.max > blankCeiling:
+		return "", b, fmt.Errorf("blank %q: max can be %d at most", line, blankCeiling)
+	case value < b.min || value > b.max:
+		return "", b, fmt.Errorf("blank %q: the function's own number must be between its min (%d) and max (%d)", line, b.min, b.max)
+	}
+	return strconv.Itoa(value), b, nil
+}
+
+// wholeNumber reads a number written in digits. Anything over nine digits
+// is reported as too large to use.
+func wholeNumber(s string) (int, bool) {
+	if s == "" {
+		return 0, false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+	}
+	s = strings.TrimLeft(s, "0")
+	if len(s) > 9 {
+		return blankCeiling + 1, true
+	}
+	n, _ := strconv.Atoi("0" + s)
+	return n, true
+}
+
+// findBlanks locates each blank of a function in its code. offset turns a
+// position in the examples file into a position in the function's source.
+func findBlanks(fn *ast.FuncDecl, lines []string, offset func(token.Pos) int) ([]blank, error) {
+	var blanks []blank
+	listed := map[string]bool{}
+	for _, line := range lines {
+		literal, b, err := parseBlank(line)
+		if err != nil {
+			return nil, err
+		}
+		if listed[literal] {
+			return nil, fmt.Errorf("blank %s is listed twice", literal)
+		}
+		listed[literal] = true
+		kind, found := token.INT, 0
+		if b.text {
+			kind = token.STRING
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == kind && lit.Value == literal {
+				found++
+				b.at, b.size = offset(lit.Pos()), len(literal)
+			}
+			return true
+		})
+		switch {
+		case found == 0:
+			return nil, fmt.Errorf("blank %s is not in the function's code; a blank must be a value the code uses", literal)
+		case found > 1:
+			return nil, fmt.Errorf("blank %s is in the code %d times; put it in a variable so it is written once", literal, found)
+		}
+		blanks = append(blanks, b)
+	}
+	return blanks, nil
+}
+
+// numbersIn returns the whole numbers a request writes in digits.
+func numbersIn(request string) []string {
+	var out []string
+	for _, w := range words(request) {
+		if _, ok := wholeNumber(w); ok {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// quotedIn returns the pieces of text a request puts in double quotes,
+// straight or curly, and the request without them.
+func quotedIn(request string) (quoted []string, rest string) {
+	open, start, end := false, 0, 0
+	for i, r := range request {
+		if r != '"' && r != '\u201c' && r != '\u201d' {
+			continue
+		}
+		if open {
+			if text := strings.TrimSpace(request[start:i]); text != "" {
+				quoted = append(quoted, text)
+			}
+			end = i + utf8.RuneLen(r)
+		} else {
+			rest += request[end:i] + " "
+			start = i + utf8.RuneLen(r)
+		}
+		open = !open
+	}
+	if open { // a quote mark that never closes is left as it is
+		return quoted, rest + request[start-1:]
+	}
+	return quoted, rest + request[end:]
+}
+
+// quote writes text as a Go string. The text is known to be printable.
+func quote(text string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text) + `"`
+}
+
+// fill works out what goes into a function's blanks for one request. It
+// returns the new source text for each blank, or "" where the blank keeps
+// its own value, and a note that says what happened.
+//
+// Values go in from the back: the last number in the request fills the last
+// number blank, the one before it fills the blank before that. Text works
+// the same way. A request with more values than the function has blanks is
+// refused, because there is no safe way to guess which ones were meant.
+func (c *code) fill(e int, request string) ([]string, string, error) {
+	ex := c.examples[e]
+	if len(ex.blanks) == 0 {
+		return nil, "", nil
+	}
+	source := c.decls[ex.decl]
+	values := make([]string, len(ex.blanks))
+	quoted, rest := quotedIn(request)
+	for _, kind := range []struct {
+		text      bool
+		found     []string
+		one, many string
+	}{{false, numbersIn(rest), "numbers", "numbers"}, {true, quoted, "text", "pieces of text in quotes"}} {
+		var slots []int
+		for i, b := range ex.blanks {
+			if b.text == kind.text {
+				slots = append(slots, i)
+			}
+		}
+		if len(slots) == 0 {
+			continue
+		}
+		if len(kind.found) > len(slots) {
+			room := "1 blank"
+			if len(slots) > 1 {
+				room = fmt.Sprintf("%d blanks", len(slots))
+			}
+			return nil, "", fmt.Errorf("%s has %s for %s, but the request has %d %s (%s); leave only what should go into the program",
+				ex.name, room, kind.one, len(kind.found), kind.many, strings.Join(kind.found, ", "))
+		}
+		slots = slots[len(slots)-len(kind.found):]
+		for i, found := range kind.found {
+			b := ex.blanks[slots[i]]
+			if b.text {
+				if n := utf8.RuneCountInString(found); n > textMax {
+					return nil, "", fmt.Errorf("the text for %s can be %d characters at most; this one has %d", ex.name, textMax, n)
+				}
+				if strings.IndexFunc(found, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+					return nil, "", fmt.Errorf("the text for %s can have letters, numbers, spaces and punctuation only", ex.name)
+				}
+				values[slots[i]] = quote(found)
+				continue
+			}
+			n, _ := wholeNumber(found)
+			if n < b.min || n > b.max {
+				return nil, "", fmt.Errorf("%s takes a number from %d to %d where it has %s; %s is outside that",
+					ex.name, b.min, b.max, source[b.at:b.at+b.size], found)
+			}
+			values[slots[i]] = strconv.Itoa(n)
+		}
+	}
+
+	notes := make([]string, len(ex.blanks))
+	for i, b := range ex.blanks {
+		was := source[b.at : b.at+b.size]
+		if values[i] == "" || values[i] == was {
+			values[i] = ""
+			notes[i] = was + " kept"
+		} else {
+			notes[i] = was + " -> " + values[i]
+		}
+	}
+	return values, "blanks: " + strings.Join(notes, ", "), nil
+}
+
+// fillIn returns a function's source with new values in its blanks.
+func (ex *example) fillIn(source string, values []string) string {
+	// Work from the end of the source so earlier positions stay right.
+	done := make([]bool, len(values))
+	for range values {
+		next := -1
+		for i, b := range ex.blanks {
+			if !done[i] && (next < 0 || b.at > ex.blanks[next].at) {
+				next = i
+			}
+		}
+		done[next] = true
+		if b := ex.blanks[next]; values[next] != "" {
+			source = source[:b.at] + values[next] + source[b.at+b.size:]
+		}
+	}
+	return source
+}
+
+// edgeValues returns the two sets of values a function is tried with when
+// it is checked: every number at its smallest, then every number at its
+// largest. Text blanks get awkward text both times.
+func (ex *example) edgeValues() [2][]string {
+	var out [2][]string
+	for _, b := range ex.blanks {
+		low, high := strconv.Itoa(b.min), strconv.Itoa(b.max)
+		if b.text {
+			low = quote(`Zoë said "hi" \ 100%`)
+			high = quote(strings.Repeat("0123456789", textMax/10))
+		}
+		out[0], out[1] = append(out[0], low), append(out[1], high)
+	}
+	return out
+}

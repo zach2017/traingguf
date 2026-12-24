@@ -19,10 +19,53 @@ Your labeled functions are a small version of steps 2 and 4. The `input:` and `o
 |---|---|---|
 | Learns from | 12 functions and 53 labels | Terabytes of public code |
 | What it learns | Which words point to which function | Which piece of code tends to come next, anywhere |
-| What it produces | One of your functions, unchanged | New code, one small piece at a time |
+| What it produces | One of your functions, with at most a blank filled in | New code, one small piece at a time |
 | Can write something new | No | Yes, and it can be wrong |
 | How you know it works | Every program is compiled and run during training | Tests on problems kept out of training |
 | What it needs | Any CPU, a few seconds | Far more computing power than one machine |
+
+## A chooser and a writer
+
+The model in this folder and a model such as Claude or Gemini are saved in the same kind of file, and both learn with the same loop: guess, check, adjust. Inside they are different machines.
+
+This one is a **chooser**. The words of a request vote for one of 12 finished functions.
+
+A big model is a **writer**. It predicts one token, adds it to the text, and predicts the next, until the answer is done.
+
+| | This folder | A big model |
+|---|---|---|
+| Numbers it learned | 1,224: one for each pair of 102 word families and 12 functions | Billions. StarCoderBase, a published code model, has 15.5 billion ([Li et al., 2023][starcoder]). Makers of the newest models do not publish theirs. |
+| Layers | One, with most of its parts set to fixed numbers by the Go program | Many, and every one is learned |
+| Attention | Fixed. Every word of the request counts the same. | Learned. Each token works out which earlier tokens matter to it ([Vaswani et al., 2017][transformer]). |
+| Word order | Ignored | Used |
+| Tokens | A whole word in, a whole program out | Small pieces of words, in and out ([Sennrich et al., 2015][bpe]) |
+| A word it never saw | Counts as zero | Is cut into pieces it has seen |
+| How it goes wrong | It picks the wrong function | It can write code that looks right and is not |
+
+### How the training differs
+
+**This folder has one short stage.** The model learns from 53 labels that you wrote. Only the table of points is adjusted: 200 rounds, well under a second. The rest of the model file is filled in by the Go program with fixed numbers, and none of that is learned. Running each program is a gate: a failure stops training, but it teaches the model nothing.
+
+**A big model has several stages.** They are steps 3, 5, 6 and 7 below.
+
+1. *Read and predict* (step 3). Nobody labels the data. The next token in the text is the answer key, and every number in the model is adjusted.
+2. *Follow requests* (step 5). Training on pairs of a request and a good answer. This is the stage most like your label lines.
+3. *Learn from feedback* (step 6). Answers are scored, and the model is adjusted toward what scored well. In this folder a failed run only blocks a bad example. There the score steers the learning.
+4. *Measure* (step 7). Tests on problems kept out of training. Your version is `requests.txt`.
+
+### What word families and blanks borrow
+
+This folder closes three gaps with rules you can read. A big model closes the same gaps with numbers it learned.
+
+| Gap | A big model | This folder |
+|---|---|---|
+| Word forms: "counting" and "count" | Words are cut into smaller pieces, so a rare or new word is still made of pieces the model knows ([Sennrich et al., 2015][bpe]) | Spelling rules add counts, counted and counting to every label word |
+| Words that mean the same: "flip" and "reverse" | Each word becomes a list of numbers, and training moves words that are used alike close together ([Mikolov et al., 2013][word2vec]) | A line in `examples/families.txt`, written by hand |
+| Details: the 20 in "count to 20" | Attention lets each position look at every other one ([Vaswani et al., 2017][transformer]), so the model can carry the 20 from the request into the code it writes | A `blank:` line. Ordinary code copies the 20 in after the model has chosen |
+
+The rules cover the cases you list and nothing else. They are also exact: you can read why "flipping" matched. What a big model learns covers far more, and it can still be wrong.
+
+**Why the blank is filled outside the model.** The whole answer of this model is one token, a stored program. It can choose which one, but it cannot change what is inside. Copying a number into the answer means writing the answer piece by piece, which is what a writer does. So in Ollama and llama.cpp, which run the model file and nothing else, "count to 20" gives the counting function with its own numbers. The `run` script fills the blank.
 
 ## Step 1: Collect a lot of code
 
@@ -41,7 +84,7 @@ Cleaning the data matters as much as collecting it:
 
 A model does not see letters or lines. The text is cut into tokens: short pieces such as `func`, `Print`, `(` or part of a longer name. Each token becomes a number.
 
-**Your version:** much simpler. A token is a whole word from your labels.
+**Your version:** much simpler. A token is a whole word: every spelling of every word family is one token. The answer is one token too, and it holds a whole program.
 
 ## Step 3: Predict the next token, over and over
 
@@ -121,15 +164,25 @@ That is also why it can be confidently wrong. It produces code that looks like w
 | Remove duplicates | One label, one function. Use **Check the labels** in `snippets.html`. |
 | Pair each request with an answer | `label:` lines above each function |
 | Make the requests varied | Say each label several ways |
+| Let forms of a word share what they learned | Word forms: the trainer adds counts, counted and counting to "count" |
+| Treat words with one meaning alike | `examples/families.txt` |
+| Use details from the request | `blank:` lines for numbers and quoted text |
 | Run the code before trusting it | `input:` and `output:` lines, checked on every `train` |
 | Test on unseen problems | `requests.txt`, never copied into the labels |
 | Keep private data out | No names, keys or customer text in `functions.go` |
 
 ## Where to go from here
 
-1. **Grow this model.** Add functions and labels. It stays predictable, and it runs anywhere.
-2. **Give a local language model your functions as examples.** A model from ollama.com can read a few of your functions in its prompt and write new ones in the same style. It will sometimes be wrong, so keep running what it writes.
-3. **Fine-tune a small open model.** Your labels and programs are already request and answer pairs. Twelve are far too few for this, and it usually needs a graphics card.
+Eight steps toward the big models, cheapest first. Steps 1 and 3 are built into this folder. The first four keep every answer instant and exact.
+
+1. **Word forms and families.** Done. "counting" counts as "count", and "flip" as "reverse". See [README.md](README.md#word-families).
+2. **Word pairs.** Count "times table" or "not happy" as one thing. That gives the model a little sense of word order.
+3. **Blanks.** Done. A number or quoted text from the request goes into the function. See [README.md](README.md#blanks-numbers-and-text-from-the-request).
+4. **Splitting requests.** Turn "ask my name, then count to ten" into two steps. The program can already put several functions into one `main`.
+5. **Match by meaning.** A small embedding model turns a sentence into a list of numbers that stands for its meaning. One widely used example, all-MiniLM-L6-v2, makes 384 numbers per sentence and has about 23 million numbers of its own ([model card][minilm]), which is small enough for a laptop CPU. You pick the function whose labels land closest to the request. "flip" then lands near "reverse" with no families file, and you still hand back tested code.
+6. **A small writer as a helper.** When the chooser does not know, give the request to a local language model from ollama.com. Put your closest functions in its prompt so it writes in the same style. It will sometimes be wrong, so compile and run what it writes before anyone sees it.
+7. **A tiny writer of your own.** A model with a few layers and real attention can be trained on a laptop. It needs far more than 53 examples. `tutorial.html` in the folder above lists a course and a small program for this.
+8. **Learn from a big model.** Have a big model write request and program pairs, the way the Magicoder pairs were made ([Wei et al., 2023][magicoder]). Keep only the pairs that pass your checks, and fine-tune a small open model on them. Twelve examples are far too few for this, and it usually needs a graphics card.
 
 Keep `requests.txt` as the measure at every step. If a bigger model does not beat the small one on your own requests, you do not need the bigger model.
 
@@ -146,6 +199,10 @@ Keep `requests.txt` as the measure at every step. If a bigger model does not bea
 - [Austin et al., 2021][mbpp]. Program Synthesis with Large Language Models. MBPP.
 - [Jimenez et al., 2023][swebench]. SWE-bench: Can Language Models Resolve Real-World GitHub Issues?
 - [Hu et al., 2021][lora]. LoRA: Low-Rank Adaptation of Large Language Models.
+- [Vaswani et al., 2017][transformer]. Attention Is All You Need. The transformer, the design behind today's language models.
+- [Sennrich et al., 2015][bpe]. Neural Machine Translation of Rare Words with Subword Units. Cutting words into pieces.
+- [Mikolov et al., 2013][word2vec]. Efficient Estimation of Word Representations in Vector Space. Words as lists of numbers.
+- [all-MiniLM-L6-v2 model card][minilm]. A small sentence embedding model.
 
 [codex]: https://arxiv.org/abs/2107.03374
 [stack]: https://arxiv.org/abs/2211.15533
@@ -158,3 +215,7 @@ Keep `requests.txt` as the measure at every step. If a bigger model does not bea
 [mbpp]: https://arxiv.org/abs/2108.07732
 [swebench]: https://arxiv.org/abs/2310.06770
 [lora]: https://arxiv.org/pdf/2106.09685
+[transformer]: https://arxiv.org/abs/1706.03762
+[bpe]: https://arxiv.org/abs/1508.07909
+[word2vec]: https://arxiv.org/abs/1301.3781
+[minilm]: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
