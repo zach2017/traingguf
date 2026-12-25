@@ -35,6 +35,7 @@ The model learns from `examples/functions.go`, which holds 12 example functions.
 - [Word families](#word-families): "counting" counts as "count", and "flip" as "reverse". Small joining words such as "a" and "the" do not vote.
 - [Blanks](#blanks-numbers-and-text-from-the-request): `"count to 20 from 5"` puts 5 and 20 into the counting function. The word in front of each number says where it goes.
 - [New code](#new-code-for-text-in-quotes): `say "Hi" then ask "Your name?"` gives a program that is not stored anywhere. It is written from your texts, one line each.
+- [Numbers in new code](#numbers-in-new-code): `say "Hi" 3 times` is written as `sayTimes("Hi", 3)`, a call to a helper function with two inputs. Both values come from your request. [Teach it a new line](#teach-it-a-new-line) shows how to add a line of your own, with training data only.
 
 New to all of this? Open [`tutorial.html`](../tutorial.html) in the folder above. It explains code training for beginners, with live demos, a lab for tuning labels, and a quiz.
 
@@ -57,29 +58,31 @@ You need Go 1.21 or later. If it is missing, setup runs the main setup in the fo
 
 ```
 $ bash train.sh
-12 example functions and 3 pieces, 69 labels, 7 blanks
+12 example functions and 7 pieces, 95 labels, 15 blanks
 86 word families, known in 315 spellings
-checking 28 programs: compiling...
-checking 28 programs: running each with its input...
+checking 40 programs: compiling...
+checking 40 programs: running each with its input...
 every program compiles and passes its input/output check
 every function with blanks also runs with its smallest and largest values
 the pieces also run together in one main, each of them twice
-training accuracy: 69 of 69 labels pick their own example
+training accuracy: 95 of 95 labels pick their own example
 wrote code-model.gguf
 ...
 score: 96 of 96 requests get the expected function (100%)
+...
+new code: 67 of 68 requests get the expected pieces (99%)
 ```
 
 1. Reads the functions and the pieces, with their labels and blanks, from `examples/functions.go`.
 2. Groups the words of the labels into word families, using the spelling rules and `examples/families.txt`. Joining words are left out.
 3. Builds the program for every function and every piece, compiles it, and runs it with its `input:` lines. Training stops if any program fails to compile, crashes, or does not print its `output:` lines.
 4. Builds two more programs for each example that has blanks, one with every number at its smallest and one with every number at its largest, and runs those too.
-5. Builds one program with all the pieces in one `main`, each of them twice, and runs it. That makes 28 programs from 15 examples.
+5. Builds one program with all the pieces in one `main`, each of them twice, and runs it. That makes 40 programs from 19 examples.
 6. Learns which word families point to which function, and, in a second small vote, which point to which piece.
 7. Writes `code-model.gguf`.
-8. Scores the model on `requests.txt`, a list of requests it was not trained on.
+8. Scores the model on `requests.txt`, a list of requests it was not trained on, and the writer on `new-code.txt`. One request in `new-code.txt` is left wrong on purpose: [Teach it a new line](#teach-it-a-new-line) uses it as an exercise.
 
-On a 2-core machine with no graphics card it took under 10 seconds the first time and about 2 seconds after that.
+On a 2-core machine with no graphics card it took about 12 seconds the first time and about 4 seconds after that.
 
 ## Using it
 
@@ -123,6 +126,7 @@ The rules:
 - A number with no such word in front of it goes in from the back: it fills the last blank that is still free.
 - Text goes in when it is inside double quotes and the function has a blank for text. Words inside the quotes are not used to choose the function.
 - A request with more numbers than the function has blanks is refused. Guessing which ones you meant would give a wrong program without a warning.
+- A number with a minus sign, a point or a comma in it, such as `-5`, `3.14` or `1,000`, is refused. A blank takes a whole number in digits, so the minus sign would be lost and the other two would arrive as two numbers.
 - Every number blank has a smallest and a largest value. A number outside them is refused.
 - A function with no blanks ignores numbers. "is 7 odd" still gives the program that asks for a number. If such a request has text in quotes, the program says that the text was not used.
 
@@ -152,13 +156,19 @@ func main() {
 ...
 ```
 
-The lines come from three [pieces](#pieces) in the examples file:
+The lines come from [pieces](#pieces) in the examples file. The sample has seven. The first three take a text and nothing else:
 
 | Piece | What its line does | Words that choose it |
 |---|---|---|
-| `sayText` | Prints the text | say, print, show, display, write, tell |
+| `sayText` | Prints the text | say, print, show, display, write, tell, echo |
 | `askText` | Asks the text as a question, waits for a typed line, and remembers it as the answer | ask, prompt, question |
 | `sayAnswer` | Prints the text, followed by the last answer | say or print, together with "the answer" |
+| `sayTextTimes` | Prints the text a number of times | a number and "times" |
+| `sayTextCounted` | Prints the text a number of times, with the count in front of each line | "count" or "number each line", with a number and "times" |
+| `sayTextNumber` | Prints the text, followed by a number | a number without "times" |
+| `sayAnswerTimes` | Prints the text and the last answer, a number of times | "the answer", a number and "times" |
+
+The last four also take a number. [Numbers in new code](#numbers-in-new-code) shows them.
 
 How a request is read:
 
@@ -169,7 +179,7 @@ How a request is read:
 - A text can be 60 characters long.
 - Only your pieces can be written. A request for a line of code that no piece has, such as a sum, still needs a stored function.
 
-When is new code written, and when is a function chosen? New code is written when the request has text in quotes, a word outside the quotes is a word of the pieces, and no word outside the quotes points to a stored function alone. `reverse "hello"` goes to the chooser, because "reverse" belongs to `reverseText`:
+When is new code written, and when is a function chosen? New code is written when the request has text in quotes, a word outside the quotes is a word of the pieces, and no word outside the quotes points to a stored function alone. A number never decides this. `reverse "hello"` goes to the chooser, because "reverse" belongs to `reverseText`:
 
 ```
 "reverse \"hello\"" -> reverseText, 100% match (next closest: checkEvenOrOdd, 0%)
@@ -184,6 +194,71 @@ bash run.sh 'say "Ready?"' "count to 3" 'say "Done"'
 
 On Windows, quoting text inside a command is awkward. Start the chat with `run.bat` and type the request there.
 
+### Numbers in new code
+
+Put a number next to a text, and say what it is for. The number goes into the line that is written.
+
+```
+$ bash run.sh write 'say "Hi" 3 times'
+"say \"Hi\" 3 times" -> new code, one piece for each text: sayTextTimes "Hi" 3
+package main
+
+import "fmt"
+
+func main() {
+	sayTimes("Hi", 3)
+}
+
+// sayTimes prints a text a number of times. It has two inputs: the text,
+// and how many times to print it.
+func sayTimes(text string, times int) {
+	for count := 1; count <= times; count++ {
+		fmt.Println(text)
+	}
+}
+```
+
+The line in `main` is the new code: a call with two inputs, and both come from your request. `sayTimes` is a helper from the training file. Its inputs are named in its brackets: `text string` is a text and `times int` is a whole number. The call hands it "Hi" and 3, in that order. The helper is added to the program because the new line calls it.
+
+| Request | Written into `main` | The program prints |
+|---|---|---|
+| `say "Hi" 3 times` | `sayTimes("Hi", 3)` | Hi, three times |
+| `count "sheep" 4 times` | `sayCounted("sheep", 4)` | 1 sheep, 2 sheep, 3 sheep, 4 sheep |
+| `print "Total:" 5` | `fmt.Println("Total:", 5)` | Total: 5 |
+| `ask "Your name?" then say "Hello," with the answer 2 times` | `answer = ask("Your name?" + " ")` and `sayTimes("Hello,"+" "+answer, 2)` | The question. After you type Ada: Hello, Ada, twice |
+
+`sayCounted` uses the count in what it writes: its loop prints the count in front of the text. In the last row, the first input of `sayTimes` is put together from your text and the typed answer.
+
+How a number is read:
+
+- **A number belongs to the text it stands next to**, the same way the words do. `say "A" 2 times and "B" 5 times` writes `sayTimes("A", 2)` and `sayTimes("B", 5)`.
+- A text that brings only a number of its own is written like the text before it, with its own number: `print "Total:" 5 and "Count:" 7` writes two lines of the same kind.
+- A text with nothing of its own is written just like the text before it, number and all: `print "A" 3 times and "B"` prints both three times. In `say "A" and "B" 3 times`, "say" belongs to A and "3 times" to B, so A is printed once and B three times.
+- To the vote among the pieces, every number is the same word. `3 times` and `50 times` choose the same piece, and the number then goes into that piece's blank.
+- `1 time` is read like `1 times`.
+- A number is a whole number in digits, from 0 up. A number written as a word is not read: `say "Hi" three times` keeps the piece's own 3, and the first line shows that as `sayTextTimes "Hi" (3 kept)`.
+
+What is refused, here and for the stored functions:
+
+```
+$ bash run.sh write 'say "Hi" 2 3 times'
+error: sayTextTimes takes 1 number, but the words around "Hi" have 2 (2, 3). Leave only the numbers for that text. If one is for a stored function, such as counting, ask for that in a request of its own
+
+$ bash run.sh write 'print "Temp:" -5'
+error: the request has the number -5, which cannot go into a program here: write whole numbers from 0 up, in digits only, such as 5 or 1000
+
+$ bash run.sh write 'say "Hi" 5000 times'
+error: sayTextTimes takes a number from 1 to 1000 where it has 3; 5000 is outside that
+```
+
+`-5`, `3.14` and `1,000` are refused because a blank takes digits only: the minus sign would be lost, and the other two would arrive as two numbers. A number for a piece that has no blank for one is refused too.
+
+What it gets wrong without a message:
+
+- The pieces are chosen by a word vote, like the functions, and a vote always picks the closest one. `ask "Name?" 3 times` writes `sayTimes("Name?", 3)`. It prints the question three times and asks nothing, because no piece asks three times. Read the first line: it names every piece.
+- One word that only the stored functions know sends the whole request to the chooser. `repeat the text "Clap" 12 times` gets the times table, because of the word "text". [Teach it a new line](#teach-it-a-new-line) fixes that one with a single label.
+- "twice" and "once" are not numbers to it.
+
 ### Looking up word families
 
 ```
@@ -193,10 +268,14 @@ bash run.sh words                     # every family the model knows
 
 ```
 reverse        backward backwarded backwarding backwards flip flipped flipping flips reversed reverses reversing
+               used by: the functions
 multiply       multiplication multiplicationed multiplicationing multiplications multiplied multiplies multiplying times
+               used by: the functions and the pieces
 ```
 
 Every spelling in a family shares the same points. See [Word families](#word-families) below for where they come from.
+
+The second line says which vote uses the word: the one among the functions, the one among the [pieces](#pieces), or both. It explains where a request with text in quotes goes. A word that only the functions use keeps the request with the chooser, so no new code is written. "times" is listed under "multiply" because `families.txt` puts those words in one family. The pieces know it through that family too, from their labels with "3 times".
 
 ### Several functions in one program
 
@@ -244,6 +323,8 @@ Rules for an example function:
 - Write it as `func name()`, with nothing in the brackets and no result. `main` calls it that way.
 - It asks the user for what it needs, using the base helpers.
 - One label can only belong to one function.
+
+A base helper is different. It has no labels, and it may have inputs in its brackets. A [piece](#pieces) can call it with values from a request.
 
 Your editor may mark the functions as unused. That is expected: the trainer copies them into programs.
 
@@ -311,12 +392,119 @@ func askText() {
 
 Rules for a piece:
 
-- It has exactly one blank, and that blank is text.
+- It has exactly one blank for text. It can have blanks for numbers as well.
 - Each label has a sample text in quotes where a request will carry its own. The words outside the quotes are what the piece learns from, so give each piece words the other pieces do not have.
+- A piece with a number blank has its own number in every label, as in `say "Hello" 3 times`. To the vote among the pieces every number is the same word, so that one 3 stands for all numbers. A number in the label of a piece that has no number blank is refused.
+- Its line can call a base helper and hand it the text and the number. Put anything that takes more than one line, such as a loop, into the helper.
 - It must be able to run twice in a row in the same `main`. Set a variable that a helper declares (`answer = ...`) instead of making a new one (`answer := ...`). Training runs all the pieces together, each of them twice, and stops if that fails.
 - The pieces have a small vote of their own, trained the same way as the chooser. `bash run.sh words` lists its words at the end.
 
 You still need at least two ordinary functions, however many pieces there are.
+
+A piece with a number, from the sample:
+
+```go
+// sayTextTimes prints a text a number of times. Its line is a call with two
+// inputs, and both come from the request.
+//
+// piece: yes
+// label: say "Hello" 3 times
+// label: repeat "Hello" 3 times
+// label: "Hello" 3 times
+// blank: "Hello"
+// blank: 3 min 1
+// output: Hello
+// output: Hello
+// output: Hello
+func sayTextTimes() {
+	sayTimes("Hello", 3)
+}
+```
+
+### Teach it a new line
+
+The program has no rule for "3 times" or for "count". What a request can write is decided by the examples. To teach it a new kind of line, you add training data: a helper if the line needs one, a piece, and a few test requests. Here is a line of dashes under a text.
+
+**1. Write the helper.** Put it with the other base helpers in `examples/functions.go`. Give it inputs in its brackets, a comment, and no `label:` lines.
+
+```go
+// sayUnderlined prints a text with a line of dashes under it.
+func sayUnderlined(text string, width int) {
+	fmt.Println(text)
+	fmt.Println(strings.Repeat("-", width))
+}
+```
+
+**2. Write the piece.** Its one line calls the helper with a sample text and a sample number. Mark both as blanks, and put both into every label.
+
+```go
+// sayTextUnderlined prints a text with a line of dashes under it.
+//
+// piece: yes
+// label: underline "Hello" with 5 dashes
+// label: print "Hello" with a line of 5 dashes
+// blank: "Hello"
+// blank: 5 min 1 max 60
+// output: Hello
+// output: -----
+func sayTextUnderlined() {
+	sayUnderlined("Hello", 5)
+}
+```
+
+"underline" and "dashes" are words no other piece has. They are what will choose this piece.
+
+**3. Write the tests.** Add requests to `new-code.txt`, in wording that is not in your labels. On the left are the pieces that should be written, with their values. Between the two parts is a tab.
+
+```
+sayTextUnderlined "Menu" 4	underline "Menu" with 4 dashes
+sayTextUnderlined "Prices" 6	print "Prices" and under it a line of 6 dashes
+```
+
+**4. Train.** `bash train.sh` compiles the piece and runs it: as written, with its number at 1 and at 60, with awkward text, and together with all the other pieces. Then it prints the score.
+
+```
+12 example functions and 8 pieces, 97 labels, 17 blanks
+...
+ok     underline "Menu" with 4 dashes  ->  sayTextUnderlined "Menu" 4
+ok     print "Prices" and under it a line of 6 dashes  ->  sayTextUnderlined "Prices" 6
+```
+
+**5. Use it.**
+
+```
+$ bash run.sh 'underline "Menu" with 4 dashes'
+...
+func main() {
+	sayUnderlined("Menu", 4)
+}
+...
+Menu
+----
+```
+
+**An exercise: one label for a missed word.** The shipped `new-code.txt` has one request that goes wrong:
+
+```
+WRONG  repeat the text "Clap" 12 times  ->  (not new code: the stored function printTimesTable)   (expected sayTextTimes "Clap" 12)
+new code: 67 of 68 requests get the expected pieces (99%)
+```
+
+"Not new code" means the request went to the chooser. Look the words up to see why:
+
+```
+$ bash run.sh words text
+text           string strings texted texting texts
+               used by: the functions
+```
+
+"text" is a word that only the stored functions use, so the request never reaches the writer. Teach the pieces that word. Add one label to `sayText`:
+
+```go
+// label: print the text "Hello"
+```
+
+Train again, and the score reads `new code: 68 of 68`. The new label is not a copy of the test request. It teaches the missing word in other words, which is what makes the fix carry over to requests you have not tested.
 
 ### Word families
 
@@ -368,13 +556,16 @@ Two warnings. The spelling rules sometimes join words that only look alike, as t
 
 Every program starts from the same base: `package main`, the imports the chosen functions need, and a `main` that calls them.
 
-Declarations in `functions.go` that have no labels are the base helpers. A helper is added to a program only when a chosen function uses it. The sample has three:
+Declarations in `functions.go` that have no labels are the base helpers. A helper is added to a program only when a chosen function or piece uses it. A helper may have inputs: the values in its brackets, which the caller hands over. The sample has six:
 
 | Helper | What it does |
 |---|---|
 | `keyboard` | One shared reader for typed input, so several functions can take turns reading |
 | `ask(question)` | Prints a question and returns the typed line |
 | `askNumber(question)` | Asks until the user types a whole number |
+| `answer` | Holds the last line the user typed when a piece asked a question |
+| `sayTimes(text, times)` | Prints a text a number of times |
+| `sayCounted(text, times)` | Prints a text a number of times, with the count in front of each line |
 
 ### Adding a function
 
@@ -387,7 +578,7 @@ Declarations in `functions.go` that have no labels are the base helpers. A helpe
 Open `snippets.html` by double-clicking it. Nothing is installed or uploaded. The page needs an internet connection for its styling.
 
 - **Edit:** import `functions.go`, change labels, blanks, checks and code, add functions and pieces, export the file.
-- **Word families:** edit, import and export `families.txt`, and look up which family a word is in.
+- **Word families:** edit, import and export `families.txt`, and look up which family a word is in and whether the functions, the pieces or both use it.
 - **Try a request:** trains inside the page and shows the program you would get, with blanks filled in or new code written, including programs with several functions.
 - **Check the labels:** lists labels that pick the wrong function.
 - **How to label a function:** the labeling guide, with examples.
@@ -402,9 +593,10 @@ The model counts words. Each word in a label votes for that label's function.
 - Say it several ways, with the plain form of each word. The trainer adds "counts", "counted" and "counting" to "count". It does not know that "reverse" and "backwards" mean the same until a label or the families file says so.
 - Small joining words such as "a", "the" and "to" do not vote, so they cannot set a function apart.
 - Put a function's own numbers into a label ("count from 1 to 10"). That teaches which word comes before each blank.
+- For a piece with a number, put the piece's own number into every label (`say "Hello" 3 times`), and give it a word the plain pieces do not have, such as "times".
 - Put the word that sets the function apart, such as "sum" or "even", in most of its labels.
 - Keep labels short, and give the functions a similar number of labels.
-- Keep `requests.txt` separate. When a test request fails, add a label that says it differently. Do not copy the test request.
+- Keep `requests.txt` and `new-code.txt` separate. When a test request fails, add a label that says it differently. Do not copy the test request.
 
 The full guide is at the bottom of `snippets.html`.
 
@@ -444,6 +636,26 @@ Read the 96 of 96 with care. The `families.txt` lines and the joining-word chang
 The reason is the amount of data. The 53 labels of the functions hold 143 different pairs, and 129 of them appear once. Word order is used where it is safe instead: the word in front of a number, and the words around a text in quotes.
 
 Your own requests are the real test. When one fails, add a label that says it differently, then run the whole list again: the second row of the first table shows how a fix can break something else.
+
+### Measuring new code
+
+`new-code.txt` does for the writer what `requests.txt` does for the chooser. Each line has the pieces a request should be written with, a tab, and the request:
+
+```
+sayTextTimes "Hi" 3	say "Hi" 3 times
+askText "Your name?", sayAnswerTimes "Hello," 3	ask "Your name?" then say "Hello," with the answer 3 times
+```
+
+The left side is what `run.sh` prints after "one piece for each text:": each piece by name, followed by what goes into its blanks. `(3 kept)` stands for a number blank that keeps the example's own 3.
+
+`bash train.sh` prints this score under the first one. The file has 68 requests, and 67 are written as it says. How those were made matters for what the number means:
+
+| Requests | When they were written | Score |
+|---|---|---|
+| 44 | Before the four pieces with numbers existed. The labels were then tuned on them: one label was reworded and one was added. | 44 of 44 |
+| 24 | At the same time. They were scored once at the end, and no label was changed for them. | 23 of 24 |
+
+The 23 of 24 is the more honest number. The miss is `repeat the text "Clap" 12 times`, and it is still in the file: see the exercise in [Teach it a new line](#teach-it-a-new-line). Both sets have the same author as the labels, who knows how the vote works. Requests from other people will do worse. [Numbers in new code](#numbers-in-new-code) lists requests that go wrong.
 
 ## Use it in Ollama
 
@@ -490,8 +702,8 @@ As in Ollama, llama.cpp knows the word families. It does not fill blanks and doe
 
 - Review a change to `examples/functions.go` the way you review any code. It is ordinary Go.
 - Review `examples/families.txt` the same way. A new family changes which function a word votes for.
-- Let `bash train.sh` be the gate. It fails when a function does not compile or does not pass its check, and it prints the score on `requests.txt`.
-- Keep `requests.txt` out of the labels, and agree on the score a change must keep.
+- Let `bash train.sh` be the gate. It fails when a function does not compile or does not pass its check, and it prints the scores on `requests.txt` and `new-code.txt`.
+- Keep `requests.txt` and `new-code.txt` out of the labels, and agree on the scores a change must keep.
 - Rebuild `code-model.gguf` from the examples instead of passing the file around. It needs only Go and a CPU, so it can run in your normal build pipeline.
 
 ## Troubleshooting
@@ -514,7 +726,12 @@ As in Ollama, llama.cpp knows the word families. It does not fill blanks and doe
 | `with its blanks filled in (line ...)` | A filled-in program does not compile. A common cause is a text blank used as a `Printf` format. |
 | `is already on line` | A word is in `families.txt` twice. A word can be in one family only. |
 | `has no word that votes` | The label is made of joining words and quoted text only. Add a word that says what the function does. |
-| `is a piece, so it needs exactly one blank` | Give the piece one `blank:` line with text in double quotes. |
+| `is a piece, so it needs exactly one blank for text` | Give the piece one `blank:` line with text in double quotes. It can have `blank:` lines for numbers as well. |
+| `has a number in it, but ... has no blank for a number` | A label of a piece has a number, and the piece has no place for one. Add a `blank:` line for the number, or take it out of the label. |
+| `has no blank for a number, so it cannot use` | The request has a number next to a text, and the piece chosen for that text takes none. Leave the number out, or say what it is for, as in "3 times". |
+| `takes 1 number, but the words around ... have 2` | Leave only the number that belongs to that text. Ask for a stored function, such as counting, in a request of its own. |
+| `the request has the number -5, which cannot go into a program here` | Write whole numbers from 0 up, in digits only: no minus sign, no point and no comma. |
+| `(not new code: the stored function ...)` in the score | A word outside the quotes is used by the functions only. `bash run.sh words` followed by the words of the request shows which one. Give a piece a label with that word. |
 | `The pieces must work together in one main` | A piece cannot run twice in a row, usually because it makes a variable with `:=`. Set a variable that a helper declares. |
 | `the text in quotes was not used` | The chosen function has no blank for text. To print or ask a text, start the request with a word such as "say" or "ask". |
 | `one program can use ... with one set of values` | Two requests for the same function gave different numbers. Ask for it once. |
@@ -527,11 +744,12 @@ As in Ollama, llama.cpp knows the word families. It does not fill blanks and doe
 | `examples/functions.go` | The training data: example functions and pieces with labels and blanks, and the base helpers |
 | `examples/families.txt` | Words that mean the same, one family per line |
 | `requests.txt` | Requests the model is not trained on, for scoring |
+| `new-code.txt` | Requests for new code, each with the pieces it should be written with, for scoring the writer |
 | `main.go` | The commands: train, write, run, chat, score, words |
 | `matcher.go` | Picks the function for a request |
 | `families.go` | Word forms and word families: which spellings count as one word |
 | `blanks.go` | Puts numbers and quoted text from a request into a function |
-| `writer.go` | Writes new code: one piece for every text in quotes |
+| `writer.go` | Writes new code: one piece for every text in quotes, with its numbers |
 | `code.go` | Reads the examples and writes programs |
 | `check.go` | Compiles and runs every program during training |
 | `gguf.go` | Stores the model as a GGUF file that Ollama and llama.cpp can load |

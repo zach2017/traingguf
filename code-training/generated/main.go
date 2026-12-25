@@ -8,13 +8,13 @@ import (
 )
 
 func main() {
-	countWords()
+	greetByName()
 }
 
-// countWords asks for a sentence and prints how many words it has.
-func countWords() {
-	sentence := ask("Type a sentence: ")
-	fmt.Println("Number of words:", len(strings.Fields(sentence)))
+// greetByName asks for a name and says hello to that person.
+func greetByName() {
+	name := ask("What is your name? ")
+	fmt.Printf("Hello, %s!\n", name)
 }
 
 // keyboard reads what the user types.

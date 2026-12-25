@@ -15,6 +15,11 @@
 // two lines that are not stored anywhere. The pieces are at the end of this
 // file.
 //
+// A piece can have a blank for a number next to its text, and its line can
+// call a helper that takes inputs: say "Hi" 3 times is written as
+// sayTimes("Hi", 3). The helpers sayTimes and sayCounted are with the other
+// base helpers, below.
+//
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
 //
@@ -59,6 +64,22 @@ func askNumber(question string) int {
 
 // answer holds the last line the user typed when a piece asked a question.
 var answer string
+
+// sayTimes prints a text a number of times. It has two inputs: the text,
+// and how many times to print it.
+func sayTimes(text string, times int) {
+	for count := 1; count <= times; count++ {
+		fmt.Println(text)
+	}
+}
+
+// sayCounted prints a text a number of times and puts the count in front
+// of each line, so the lines start with 1, 2, 3 and so on.
+func sayCounted(text string, times int) {
+	for count := 1; count <= times; count++ {
+		fmt.Println(count, text)
+	}
+}
 
 // sayHello prints a greeting.
 //
@@ -260,6 +281,7 @@ func echoUntilQuit() {
 // label: display the message "Hello"
 // label: write the line "Hello"
 // label: tell the user "Hello"
+// label: echo "Hello"
 // blank: "Hello"
 // output: Hello
 func sayText() {
@@ -294,4 +316,79 @@ func askText() {
 // output: Hello,
 func sayAnswer() {
 	fmt.Println("Hello,", answer)
+}
+
+// sayTextTimes prints a text a number of times. Its line is a call with two
+// inputs, and both come from the request.
+//
+// piece: yes
+// label: say "Hello" 3 times
+// label: print "Hello" 3 times
+// label: repeat "Hello" 3 times
+// label: show "Hello" 3 times
+// label: write the line "Hello" 3 times
+// label: "Hello" 3 times
+// label: 3 times say "Hello"
+// blank: "Hello"
+// blank: 3 min 1
+// output: Hello
+// output: Hello
+// output: Hello
+func sayTextTimes() {
+	sayTimes("Hello", 3)
+}
+
+// sayTextCounted prints a text a number of times with the count in front of
+// each line.
+//
+// piece: yes
+// label: count "Hello" 3 times
+// label: say "Hello" 3 times with the count
+// label: print "Hello" 3 times and number each line
+// label: number the lines and print "Hello" 3 times
+// label: show "Hello" 3 times with a count in front
+// label: print "Hello" 3 times and count each one
+// label: print "Hello" 3 times numbered
+// blank: "Hello"
+// blank: 3 min 1
+// output: 1 Hello
+// output: 2 Hello
+// output: 3 Hello
+func sayTextCounted() {
+	sayCounted("Hello", 3)
+}
+
+// sayTextNumber prints a text followed by a number from the request.
+//
+// piece: yes
+// label: print "Total:" 5
+// label: say "Total:" and the number 5
+// label: show "Total:" with the number 5
+// label: print "Total:" followed by 5
+// label: write "Total:" then the value 5
+// label: display "Total:" and 5
+// blank: "Total:"
+// blank: 5 max 1000000
+// output: Total: 5
+func sayTextNumber() {
+	fmt.Println("Total:", 5)
+}
+
+// sayAnswerTimes prints a text and the last answer the user typed, a number
+// of times. The first input of sayTimes is put together from the text and
+// the answer.
+//
+// piece: yes
+// label: say "Hello," with the answer 3 times
+// label: say "Hello," and the answer 3 times
+// label: print "Hello," and what they answered 3 times
+// label: repeat "Hello," with the answer 3 times
+// label: show "Hello," followed by the answer 3 times
+// blank: "Hello,"
+// blank: 3 min 1
+// output: Hello,
+// output: Hello,
+// output: Hello,
+func sayAnswerTimes() {
+	sayTimes("Hello,"+" "+answer, 3)
 }

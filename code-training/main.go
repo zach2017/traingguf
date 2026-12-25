@@ -8,15 +8,15 @@
 //	codegen write "request" [...]        print the program
 //	codegen run "request" [...]          print it, save it as generated/main.go, run it
 //	codegen chat                         ask for one program after another
-//	codegen score                        test the model on requests.txt
+//	codegen score                        test the model on requests.txt and new-code.txt
 //	codegen words [word ...]             list the word families the model knows
 //	codegen check-ollama <ollama model>  compare an Ollama model's answers with this program's
 //
 // matcher.go picks the function, families.go decides which spellings count
 // as the same word, code.go writes the program, blanks.go fills in numbers
-// and text from the request, writer.go writes new code for text in quotes,
-// check.go proves the programs work, gguf.go stores it all in a file Ollama
-// can load.
+// and text from the request, writer.go writes new code for text in quotes
+// (with numbers, and calls to helpers that take inputs), check.go proves
+// the programs work, gguf.go stores it all in a file Ollama can load.
 package main
 
 import (
@@ -34,6 +34,7 @@ const (
 	examplesFile = "examples/functions.go"
 	modelFile    = "code-model.gguf"
 	requestsFile = "requests.txt"
+	newCodeFile  = "new-code.txt"
 	savedProgram = "generated/main.go"
 )
 
@@ -42,7 +43,7 @@ const usage = `usage:
   codegen write "request" [...]        print the program
   codegen run "request" [...]          print it, save it as ` + savedProgram + `, run it
   codegen chat                         ask for one program after another
-  codegen score                        test the model on ` + requestsFile + `
+  codegen score                        test the model on ` + requestsFile + ` and ` + newCodeFile + `
   codegen words [word ...]             list the word families the model knows
   codegen check-ollama <ollama model>  compare an Ollama model's answers with this program's`
 
@@ -67,7 +68,7 @@ func run(args []string) error {
 	case args[0] == "chat" && len(rest) == 0:
 		return runChat(modelFile)
 	case args[0] == "score" && len(rest) == 0:
-		return runScore(modelFile, requestsFile)
+		return runScore(modelFile, requestsFile, newCodeFile)
 	case args[0] == "words":
 		return runWords(modelFile, rest)
 	case args[0] == "check-ollama" && len(rest) == 1:
@@ -114,12 +115,12 @@ func runTrain(examplesPath, familiesPath, modelPath string) error {
 	c.trainPieces()
 	wrong := 0
 	for i, ex := range c.examples {
-		vote, own := m, i
+		pick, own := m.choose, i
 		if ex.piece {
-			vote, own = c.pieceVote, i-c.funcs
+			pick, own = c.choosePiece, i-c.funcs
 		}
 		for _, label := range ex.labels {
-			if got, _, _ := vote.choose(label); got != own {
+			if got, _, _ := pick(label); got != own {
 				wrong++
 				other := c.examples[got].name
 				if ex.piece {
@@ -145,21 +146,22 @@ func runTrain(examplesPath, familiesPath, modelPath string) error {
 func prepare(c *code, families [][]string) (*matcher, []sample) {
 	c.pieceVote, c.pieceData = nil, nil
 	if c.funcs < len(c.examples) {
-		c.pieceVote, c.pieceData = prepareVote(c.examples[c.funcs:], families)
+		c.pieceVote, c.pieceData = prepareVote(c.examples[c.funcs:], families, pieceWords)
 	}
-	return prepareVote(c.examples[:c.funcs], families)
+	return prepareVote(c.examples[:c.funcs], families, labelWords)
 }
 
 // prepareVote builds an untrained matcher over the given examples from their
 // labels. It gets one row of points per word family, named after the family,
-// and knows every spelling in it. Joining words and text in quotes are left
-// out.
-func prepareVote(examples []example, families [][]string) (*matcher, []sample) {
+// and knows every spelling in it. wordsOf gives the words of a label that
+// vote: joining words and text in quotes are left out, and for the pieces
+// every number counts as the same word.
+func prepareVote(examples []example, families [][]string, wordsOf func(string) []string) (*matcher, []sample) {
 	seen := map[string]bool{}
 	var written []string
 	for _, ex := range examples {
 		for _, label := range ex.labels {
-			for _, w := range labelWords(label) {
+			for _, w := range wordsOf(label) {
 				if !seen[w] {
 					seen[w] = true
 					written = append(written, w)
@@ -181,7 +183,7 @@ func prepareVote(examples []example, families [][]string) (*matcher, []sample) {
 	var data []sample
 	for i, ex := range examples {
 		for _, label := range ex.labels {
-			data = append(data, sample{i, m.lookup(labelWords(label))})
+			data = append(data, sample{i, m.lookup(wordsOf(label))})
 		}
 	}
 	return m, data
@@ -195,7 +197,12 @@ var errUnknown = errors.New("none of its words appear in the labels")
 // for every function. This is the model's own choice: Ollama gives the same
 // one for the same text.
 func (m *matcher) pick(request string) (int, []float64, error) {
-	feats := m.lookup(words(request))
+	return m.pickWords(words(request))
+}
+
+// pickWords is pick for a text that is already cut into words.
+func (m *matcher) pickWords(ws []string) (int, []float64, error) {
+	feats := m.lookup(ws)
 	if len(feats) == 0 {
 		return 0, nil, errUnknown
 	}
@@ -219,11 +226,11 @@ func build(m *matcher, c *code, requests []string, log io.Writer) (string, error
 	values := map[int][]string{}
 	for _, request := range requests {
 		if c.wantsNewCode(m, request) {
-			written, note, err := c.newCode(request)
+			written, listed, err := c.newCode(request)
 			if err != nil {
 				return "", err
 			}
-			fmt.Fprintf(log, "%q -> %s\n", request, note)
+			fmt.Fprintf(log, "%q -> new code, one piece for each text: %s\n", request, strings.Join(listed, ", "))
 			steps = append(steps, written...)
 			continue
 		}
@@ -297,6 +304,7 @@ func runChat(modelPath string) error {
 		return err
 	}
 	fmt.Println("Describe what the program should do, for example: ask for a name and say hello")
+	fmt.Println(`For new code, put the text in double quotes, for example: say "Hi" 3 times`)
 	fmt.Println("Press Enter on an empty line to quit.")
 	for {
 		fmt.Print("\n> ")
@@ -345,6 +353,12 @@ type request struct{ function, text string }
 
 // readRequests reads lines of: function name<TAB>request
 func readRequests(path string) ([]request, error) {
+	return readPairs(path, "function name")
+}
+
+// readPairs reads a test file: on each line what is expected, a tab, and
+// the request. Lines that start with # are comments.
+func readPairs(path, expected string) ([]request, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -359,7 +373,7 @@ func readRequests(path string) ([]request, error) {
 		}
 		name, text, ok := strings.Cut(line, "\t")
 		if name, text = strings.TrimSpace(name), strings.TrimSpace(text); !ok || name == "" || text == "" {
-			return nil, fmt.Errorf("%s line %d: expected function name<TAB>request, got %q", path, n, line)
+			return nil, fmt.Errorf("%s line %d: expected %s<TAB>request, got %q", path, n, expected, line)
 		}
 		out = append(out, request{name, text})
 	}
@@ -369,8 +383,9 @@ func readRequests(path string) ([]request, error) {
 	return out, sc.Err()
 }
 
-// runScore tests the model on requests it was not trained on.
-func runScore(modelPath, requestsPath string) error {
+// runScore tests the model on requests it was not trained on: the chooser on
+// the requests file and, when there is one, the writer on the new-code file.
+func runScore(modelPath, requestsPath, newCodePath string) error {
 	m, c, err := readModel(modelPath)
 	if err != nil {
 		return err
@@ -393,5 +408,27 @@ func runScore(modelPath, requestsPath string) error {
 		}
 	}
 	fmt.Printf("score: %d of %d requests get the expected function (%.0f%%)\n", correct, len(requests), 100*float64(correct)/float64(len(requests)))
+
+	// The writer has its own test file: what should be written for requests
+	// with text in quotes. It is optional.
+	if _, err := os.Stat(newCodePath); c.pieceVote == nil || os.IsNotExist(err) {
+		return nil
+	}
+	requests, err = readPairs(newCodePath, "pieces")
+	if err != nil {
+		return err
+	}
+	fmt.Println()
+	correct = 0
+	for _, r := range requests {
+		// In the file the expected pieces are in the function field.
+		if got := c.written(m, r.text); got == r.function {
+			correct++
+			fmt.Printf("ok     %s  ->  %s\n", r.text, got)
+		} else {
+			fmt.Printf("WRONG  %s  ->  %s   (expected %s)\n", r.text, got, r.function)
+		}
+	}
+	fmt.Printf("new code: %d of %d requests get the expected pieces (%.0f%%)\n", correct, len(requests), 100*float64(correct)/float64(len(requests)))
 	return nil
 }

@@ -8,7 +8,8 @@ package main
 // mark values a request can change; blanks.go explains them. A function with
 // "piece: yes" is a piece: its lines are written straight into main, once
 // for every text in a request, which is how the program writes new code
-// (writer.go).
+// (writer.go). A piece has one blank for the text and can have blanks for
+// numbers, such as how many times to print it.
 
 import (
 	"bytes"
@@ -165,8 +166,21 @@ func parseSource(name string, src []byte) (*code, error) {
 			if len(pieceLine) != 1 || pieceLine[0] != "yes" {
 				return nil, fmt.Errorf("%s: %s: write the piece line as \"piece: yes\"", name, ex.name)
 			}
-			if len(ex.blanks) != 1 || !ex.blanks[0].text {
-				return nil, fmt.Errorf("%s: %s is a piece, so it needs exactly one blank, and that blank must be text in double quotes", name, ex.name)
+			texts := 0
+			for _, b := range ex.blanks {
+				if b.text {
+					texts++
+				}
+			}
+			if texts != 1 {
+				return nil, fmt.Errorf("%s: %s is a piece, so it needs exactly one blank for text in double quotes; it has %d. It can have blanks for numbers as well", name, ex.name, texts)
+			}
+			// A number in a label teaches the writer that requests for this
+			// piece carry a number, so the piece must have a place for it.
+			for _, label := range ex.labels {
+				if len(numbersIn(labelWords(label))) > 0 && !ex.takes(false) {
+					return nil, fmt.Errorf("%s: the label %q of %s has a number in it, but %s has no blank for a number; add a blank line for the number, or take it out of the label", name, label, ex.name, ex.name)
+				}
 			}
 			ex.piece = true
 		}

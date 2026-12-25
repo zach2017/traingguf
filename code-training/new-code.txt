@@ -1,0 +1,79 @@
+# Requests for new code that the model was NOT trained on, used to score the
+# writer. Each line: the pieces that should be written, in order and with
+# their values<TAB>request
+#
+# A piece is listed by its name and what goes into its blanks. "(3 kept)"
+# stands for a number blank that keeps the example's own 3, because the
+# request has no number for it.
+sayText "Good morning"	say "Good morning"
+sayText "Lunch is at noon"	print the line "Lunch is at noon"
+sayText "Game over"	show the message "Game over"
+sayText "Wash your hands"	tell the user "Wash your hands"
+sayText "The End"	write "The End" on the screen
+askText "How old are you?"	ask "How old are you?"
+askText "What is your favorite color?"	ask the user "What is your favorite color?"
+askText "Which city?"	prompt the user with the question "Which city?"
+askText "City?", sayAnswer "You live in"	ask "City?" then say "You live in" with the answer
+askText "Pet's name?", sayAnswer "Good choice:"	ask "Pet's name?" and print "Good choice:" and the answer
+askText "Snack?", sayAnswer "You picked"	ask the user "Snack?" then show "You picked" followed by the answer
+sayTextTimes "Hi" 3	say "Hi" 3 times
+sayTextTimes "Go team!" 5	print "Go team!" 5 times
+sayTextTimes "Happy birthday" 4	repeat "Happy birthday" 4 times
+sayTextTimes "I will be kind" 10	write "I will be kind" 10 times
+sayTextTimes "Ready" 2	show "Ready" 2 times on the screen
+sayTextTimes "Stop" 3	print the message "Stop" 3 times
+sayTextTimes "Yes" 20	please print "Yes" 20 times
+sayTextTimes "Wow" 5	5 times say "Wow"
+sayTextTimes "Wake up" 3	tell the user "Wake up" 3 times
+sayTextTimes "Snow day" 6	display "Snow day" 6 times
+sayTextCounted "sheep" 5	count "sheep" 5 times
+sayTextCounted "Lap" 4	say "Lap" 4 times with the count
+sayTextCounted "Push-up" 10	print "Push-up" 10 times and number each line
+sayTextCounted "Item" 3	print "Item" 3 times with a number in front
+sayTextCounted "Row" 6	number the lines and say "Row" 6 times
+sayTextCounted "Step" 5	show "Step" 5 times, numbered
+sayTextCounted "Cookie" 12	count out "Cookie" 12 times
+sayTextNumber "Apples:" 12	print "Apples:" 12
+sayTextNumber "Score:" 42	say "Score:" and the number 42
+sayTextNumber "Eggs left:" 6	show "Eggs left:" 6
+sayTextNumber "Age:" 9	print "Age:" followed by 9
+sayTextNumber "Price:" 250	display "Price:" with the number 250
+sayTextNumber "Year:" 2026	write "Year:" then 2026
+sayTextNumber "Lucky number:" 7	tell the user "Lucky number:" 7
+askText "Your name?", sayAnswerTimes "Hello," 3	ask "Your name?" then say "Hello," with the answer 3 times
+askText "Favorite food?", sayAnswerTimes "Yum," 2	ask "Favorite food?" and print "Yum," and the answer 2 times
+askText "Team?", sayAnswerTimes "Go," 5	ask "Team?" then repeat "Go," with the answer 5 times
+sayText "Red", sayText "Green", sayText "Blue"	print "Red" and "Green" and "Blue"
+sayTextTimes "A" 2, sayTextTimes "B" 5	say "A" 2 times and "B" 5 times
+sayTextNumber "Total:" 5, sayTextNumber "Count:" 7	print "Total:" 5 and "Count:" 7
+sayText "Ready", sayTextCounted "Go" 3	say "Ready" then count "Go" 3 times
+sayTextTimes "Hip hip" 2, sayText "Hooray"	say "Hip hip" 2 times then say "Hooray"
+sayText "Welcome", askText "Name?", sayAnswerTimes "Hi," 2, sayTextNumber "Points:" 10	say "Welcome" then ask "Name?" then say "Hi," with the answer 2 times then print "Points:" 10
+sayTextTimes "Recycle" 4	say "Recycle" 4 times
+sayTextTimes "Line up" 2	print the line "Line up" 2 times
+sayTextTimes "Go!" 7	"Go!" 7 times
+sayTextTimes "Drink water" 8	show the message "Drink water" 8 times
+sayTextCounted "Bottle" 5	count "Bottle" 5 times
+sayTextCounted "Lap" 3	print "Lap" 3 times with the count in front
+sayTextCounted "Seat" 6	number each line and print "Seat" 6 times
+sayTextCounted "Push" 4	say "Push" 4 times and count each one
+sayTextNumber "Books:" 14	print "Books:" 14
+sayTextNumber "Grade:" 6	say "Grade:" and the number 6
+sayTextNumber "Coins:" 30	show "Coins:" and 30
+sayTextNumber "Level" 3	display "Level" followed by the number 3
+sayTextNumber "Bus number" 12	tell the user "Bus number" 12
+askText "Name?", sayAnswerTimes "Welcome," 2	ask "Name?" then say "Welcome," and the answer 2 times
+askText "Color?", sayAnswerTimes "Nice:" 3	ask the user "Color?" then print "Nice:" with the answer 3 times
+sayText "One", sayText "Two"	say "One" then "Two"
+sayTextTimes "Left" 2, sayTextTimes "Right" 2	say "Left" 2 times and say "Right" 2 times
+sayText "Start", sayTextNumber "Round" 1, sayText "Done"	say "Start" then print "Round" 1 then say "Done"
+askText "Age?", sayAnswer "You said"	ask "Age?" and say "You said" with the answer
+sayTextCounted "Hop" 3, sayText "Rest"	count "Hop" 3 times then say "Rest"
+sayTextNumber "Milk:" 2, sayTextNumber "Bread:" 1	print "Milk:" 2, "Bread:" 1
+sayTextTimes "Shh" 3	write "Shh" 3 times over
+sayText "Thanks for playing"	display the message "Thanks for playing"
+
+# This one is not written as new code yet. "text" is a word that only the
+# stored functions know, so the request goes to the chooser. The README shows
+# how one more label teaches it: see "Teach it a new line".
+sayTextTimes "Clap" 12	repeat the text "Clap" 12 times

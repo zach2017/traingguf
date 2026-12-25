@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Learns from examples/functions.go, checks that every program compiles and
-# runs, writes code-model.gguf, then scores the model on requests.txt.
+# runs, writes code-model.gguf, then scores the model on requests.txt and
+# the writer on new-code.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$PWD/../.tools/go/bin:$PATH:/usr/local/go/bin"
@@ -11,3 +12,4 @@ go build -o codegen .
 echo
 ./codegen score
 echo; echo 'Next: ./run.sh "ask for a name and say hello"'
+echo "      ./run.sh 'say \"Hi\" 3 times'"

@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -141,7 +142,8 @@ func findBlanks(fn *ast.FuncDecl, lines []string, offset func(token.Pos) int) ([
 func (ex *example) learnCues(source string) {
 	owner := map[string]int{} // cue word -> its blank, or -1 when it has two
 	for _, label := range ex.labels {
-		ws := words(label)
+		_, rest := quotedIn(label) // a sample text in quotes is not a word in front of a number
+		ws := words(rest)
 		for i := 1; i < len(ws); i++ {
 			n, isNumber := wholeNumber(ws[i])
 			if _, afterNumber := wholeNumber(ws[i-1]); !isNumber || afterNumber {
@@ -216,6 +218,20 @@ func textValue(name, text string) (string, error) {
 	return quote(text), nil
 }
 
+// misread finds a number that would lose a part of itself on the way into a
+// blank: a minus sign in front, or a point or a comma inside. A blank takes
+// a whole number written in digits and nothing else, so -5 would arrive as
+// 5 and 3.14 as two numbers.
+var misread = regexp.MustCompile(`(?:^|[^0-9A-Za-z])(-[0-9]+)|([0-9]+[.,][0-9]+)`)
+
+// wholeNumbersOnly refuses text with a number that would be misread.
+func wholeNumbersOnly(text string) error {
+	if found := misread.FindStringSubmatch(text); found != nil {
+		return fmt.Errorf("the request has the number %s, which cannot go into a program here: write whole numbers from 0 up, in digits only, such as 5 or 1000", found[1]+found[2])
+	}
+	return nil
+}
+
 // fill works out what goes into a function's blanks for one request. It
 // returns the new source text for each blank, or "" where the blank keeps
 // its own value, and a note that says what happened.
@@ -229,6 +245,57 @@ func textValue(name, text string) (string, error) {
 func (c *code) fill(e int, request string) ([]string, string, error) {
 	ex := c.examples[e]
 	quoted, rest := quotedIn(request)
+	unused := ""
+	if len(quoted) > 0 && !ex.takes(true) {
+		unused = fmt.Sprintf("the text in quotes was not used, because %s has no blank for text", ex.name)
+	}
+	if len(ex.blanks) == 0 {
+		return nil, unused, nil
+	}
+	if ex.takes(false) {
+		if err := wholeNumbersOnly(rest); err != nil {
+			return nil, "", err
+		}
+	}
+	values, err := c.place(e, words(rest), quoted)
+	if err != nil {
+		return nil, "", err
+	}
+	source := c.decls[ex.decl]
+	notes := make([]string, len(ex.blanks))
+	for i, b := range ex.blanks {
+		was := source[b.at : b.at+b.size]
+		if values[i] == "" || values[i] == was {
+			values[i] = ""
+			notes[i] = was + " kept"
+		} else {
+			notes[i] = was + " -> " + values[i]
+		}
+	}
+	note := "blanks: " + strings.Join(notes, ", ")
+	if unused != "" {
+		note += "; " + unused
+	}
+	return values, note, nil
+}
+
+// takes reports whether an example has a blank for text, or one for a
+// number.
+func (ex *example) takes(text bool) bool {
+	for _, b := range ex.blanks {
+		if b.text == text {
+			return true
+		}
+	}
+	return false
+}
+
+// place puts the values of a request into an example's blanks. ws holds the
+// request's words outside its quotes and quoted its texts. It returns the
+// new source text for each blank, or "" for a blank the request has nothing
+// for. The writer uses it too, with the words and the one text of a piece.
+func (c *code) place(e int, ws, quoted []string) ([]string, error) {
+	ex := c.examples[e]
 	var numberSlots, textSlots []int
 	for i, b := range ex.blanks {
 		if b.text {
@@ -236,13 +303,6 @@ func (c *code) fill(e int, request string) ([]string, string, error) {
 		} else {
 			numberSlots = append(numberSlots, i)
 		}
-	}
-	unused := ""
-	if len(quoted) > 0 && len(textSlots) == 0 {
-		unused = fmt.Sprintf("the text in quotes was not used, because %s has no blank for text", ex.name)
-	}
-	if len(ex.blanks) == 0 {
-		return nil, unused, nil
 	}
 	source := c.decls[ex.decl]
 	values := make([]string, len(ex.blanks))
@@ -257,14 +317,13 @@ func (c *code) fill(e int, request string) ([]string, string, error) {
 
 	// Numbers: first by the word in front of them, then from the back.
 	var numbers, before []string
-	ws := words(rest)
 	for i, w := range ws {
 		if _, ok := wholeNumber(w); ok {
 			numbers, before = append(numbers, w), append(before, strings.Join(ws[max(i-1, 0):i], ""))
 		}
 	}
 	if len(numberSlots) > 0 && len(numbers) > len(numberSlots) {
-		return nil, "", tooMany(len(numberSlots), "numbers", numbers, "numbers")
+		return nil, tooMany(len(numberSlots), "numbers", numbers, "numbers")
 	}
 	if len(numberSlots) > 0 {
 		place := make([]int, len(numbers)) // the blank each number goes into
@@ -296,7 +355,7 @@ func (c *code) fill(e int, request string) ([]string, string, error) {
 			b := ex.blanks[place[j]]
 			n, _ := wholeNumber(text)
 			if n < b.min || n > b.max {
-				return nil, "", fmt.Errorf("%s takes a number from %d to %d where it has %s; %s is outside that",
+				return nil, fmt.Errorf("%s takes a number from %d to %d where it has %s; %s is outside that",
 					ex.name, b.min, b.max, source[b.at:b.at+b.size], text)
 			}
 			values[place[j]] = strconv.Itoa(n)
@@ -305,34 +364,19 @@ func (c *code) fill(e int, request string) ([]string, string, error) {
 
 	// Text: from the back.
 	if len(textSlots) > 0 && len(quoted) > len(textSlots) {
-		return nil, "", tooMany(len(textSlots), "text", quoted, "pieces of text in quotes")
+		return nil, tooMany(len(textSlots), "text", quoted, "pieces of text in quotes")
 	}
 	if len(textSlots) > 0 {
 		textSlots = textSlots[len(textSlots)-len(quoted):]
 		for i, text := range quoted {
 			value, err := textValue(ex.name, text)
 			if err != nil {
-				return nil, "", err
+				return nil, err
 			}
 			values[textSlots[i]] = value
 		}
 	}
-
-	notes := make([]string, len(ex.blanks))
-	for i, b := range ex.blanks {
-		was := source[b.at : b.at+b.size]
-		if values[i] == "" || values[i] == was {
-			values[i] = ""
-			notes[i] = was + " kept"
-		} else {
-			notes[i] = was + " -> " + values[i]
-		}
-	}
-	note := "blanks: " + strings.Join(notes, ", ")
-	if unused != "" {
-		note += "; " + unused
-	}
-	return values, note, nil
+	return values, nil
 }
 
 func contains(list []string, word string) bool {

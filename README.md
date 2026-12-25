@@ -196,6 +196,7 @@ The code model has upgrades that the sentence labeler does not have:
 - **Word families.** "counting" counts as "count", and "flip" as "reverse". Regular word forms are made by spelling rules, and words that mean the same are listed in a small file. Small joining words such as "a" and "the" do not vote.
 - **Blanks.** A number from the request goes into the program, and the word in front of it says where: `"count to 20 from 5"` gives a program that counts from 5 to 20.
 - **New code.** `say "Hi" then ask "Your name?"` gives a program that is not stored anywhere. It is written from the texts in quotes, one line each.
+- **Numbers and function inputs in new code.** `say "Hi" 3 times` is written as `sayTimes("Hi", 3)`: a call to a helper function with two inputs, both taken from the request. A new kind of line is taught by adding examples to the training file, with no change to the program.
 
 Its tutorial also compares the model with the big ones, such as Claude and Gemini, and lists eight steps for growing it.
 
@@ -208,7 +209,7 @@ It has 15 short chapters, shown one at a time:
 - what a model and training are, starting with the positive, negative and question sentences
 - how the words vote and how the points are learned, with the numbers on screen
 - code training: labels, the `input:` and `output:` checks, how to label well, and a lab for tuning
-- five upgrades for the code model, with a demo of each: word families, blanks, joining words, word order for numbers, and writing new code
+- six upgrades for the code model, with a demo of each: word families, blanks, joining words, word order for numbers, writing new code, and numbers in new code
 - running everything on your own computer, with Ollama and llama.cpp
 - how full-size models learn to write code, and how they differ from this one, with links to the research
 - a map of every file in this folder, and where to learn more

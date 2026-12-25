@@ -252,12 +252,12 @@ func TestFamiliesAndBlanksSaveLoad(t *testing.T) {
 		if !reflect.DeepEqual(c2.examples[i].blanks, ex.blanks) {
 			t.Errorf("%s: blanks changed after saving and loading: %+v", ex.name, c2.examples[i].blanks)
 		}
-		vote, own := m2, i
+		pick, own := m2.choose, i
 		if ex.piece {
-			vote, own = c2.pieceVote, i-c2.funcs
+			pick, own = c2.choosePiece, i-c2.funcs
 		}
 		for _, label := range ex.labels {
-			if got, _, err := vote.choose(label); err != nil || got != own {
+			if got, _, err := pick(label); err != nil || got != own {
 				t.Errorf("%q should pick %s (%v)", label, ex.name, err)
 			}
 		}
@@ -348,7 +348,7 @@ func TestNewCode(t *testing.T) {
 	m, data := prepare(c, lines)
 	m.train(data)
 	c.trainPieces()
-	if c.funcs != 12 || len(c.examples) != 15 || !c.examples[14].piece || c.examples[11].piece {
+	if c.funcs != 12 || len(c.examples) != 19 || !c.examples[18].piece || c.examples[11].piece {
 		t.Fatalf("%d functions of %d examples", c.funcs, len(c.examples))
 	}
 	if cues := c.examples[1].blanks; c.examples[1].name != "countUp" || !reflect.DeepEqual(cues[0].cues, []string{"from"}) || !reflect.DeepEqual(cues[1].cues, []string{"to"}) {
@@ -433,8 +433,10 @@ func TestBadPiecesAreRejected(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ old, new, want string }{
 		"not yes":      {"// piece: yes", "// piece: maybe", `write the piece line as "piece: yes"`},
-		"no blank":     {"// blank: \"Hi\"\n", "", "needs exactly one blank"},
-		"number blank": {"// blank: \"Hi\"\n// output: Hi\nfunc say() {\n\tfmt.Println(\"Hi\")", "// blank: 3\n// output: 3\nfunc say() {\n\tfmt.Println(3)", "must be text in double quotes"},
+		"no blank":     {"// blank: \"Hi\"\n", "", "needs exactly one blank for text in double quotes; it has 0"},
+		"number blank": {"// blank: \"Hi\"\n// output: Hi\nfunc say() {\n\tfmt.Println(\"Hi\")", "// blank: 3\n// output: 3\nfunc say() {\n\tfmt.Println(3)", "it has 0. It can have blanks for numbers as well"},
+		"two texts":    {"// blank: \"Hi\"\n// output: Hi\nfunc say() {\n\tfmt.Println(\"Hi\")", "// blank: \"Hi\"\n// blank: \"there\"\n// output: Hi\nfunc say() {\n\tfmt.Println(\"Hi\", \"there\")", "it has 2"},
+		"stray number": {`// label: print "Hi"`, `// label: print "Hi" 2 times`, "has a number in it, but say has no blank for a number"},
 		"only joining": {`// label: print "Hi"`, `// label: to the "Hi"`, "has no word that votes"},
 	} {
 		_, err := parseSource("functions.go", []byte(sampleSource+strings.Replace(piece, c.old, c.new, 1)))
@@ -457,5 +459,275 @@ func TestBadPiecesAreRejected(t *testing.T) {
 	err := mustParse(t, sampleSource+twice).verify(io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "piecesTogether") || !strings.Contains(err.Error(), "each of them twice") {
 		t.Errorf("a piece that cannot run twice: got %v", err)
+	}
+}
+
+// A piece with a number blank whose line calls a helper with inputs.
+const timesPiece = `
+// sayTimes prints a text a number of times.
+func sayTimes(text string, times int) {
+	for count := 1; count <= times; count++ {
+		fmt.Println(count, text)
+	}
+}
+
+// sayOften prints a text a number of times.
+//
+// piece: yes
+// label: say "Hi" 2 times
+// label: print "Hi" 2 times
+// blank: "Hi"
+// blank: 2 min 1 max 9
+// output: 1 Hi
+// output: 2 Hi
+func sayOften() {
+	sayTimes("Hi", 2)
+}
+
+// sayRange prints a text with the numbers from one number to another.
+func sayRange(text string, first, last int) {
+	for count := first; count <= last; count++ {
+		fmt.Println(count, text)
+	}
+}
+
+// sayFromTo is a piece with two numbers.
+//
+// piece: yes
+// label: count "Hi" from 3 to 5
+// label: number "Hi" from 3 to 5
+// blank: "Hi"
+// blank: 3
+// blank: 5
+// output: 3 Hi
+// output: 5 Hi
+func sayFromTo() {
+	sayRange("Hi", 3, 5)
+}
+`
+
+func TestPieceWithANumber(t *testing.T) {
+	c := mustParse(t, sampleSource+timesPiece)
+	if ex := c.examples[2]; !ex.piece || len(ex.blanks) != 2 || !ex.blanks[0].text || ex.blanks[1].min != 1 || ex.blanks[1].max != 9 {
+		t.Fatalf("the piece: %+v", ex)
+	}
+	// In a label the word in front of the number is found without the text
+	// in quotes, the way a request is read.
+	if cues := c.examples[2].blanks[1].cues; !reflect.DeepEqual(cues, []string{"print", "say"}) {
+		t.Errorf("cues: %v", cues)
+	}
+	m, data := prepare(c, nil)
+	m.train(data)
+	c.trainPieces()
+	if _, known := c.pieceVote.index[anyNumber]; !known || len(c.pieceVote.vocab) != 6 {
+		t.Errorf("the pieces should know say, print, times, count, number and one word for every number: %v", c.pieceVote.vocab)
+	}
+	// Two numbers in one piece are told apart by the word in front of them.
+	for request, want := range map[string]string{
+		`count "Lap" from 2 to 4`:                       `sayFromTo "Lap" 2 4`,
+		`count "Lap" to 9 from 7`:                       `sayFromTo "Lap" 7 9`,
+		`count "Lap" to 8`:                              `sayFromTo "Lap" (3 kept) 8`,
+		`say "Yes" 7 times and count "Lap" from 1 to 2`: `sayOften "Yes" 7, sayFromTo "Lap" 1 2`,
+	} {
+		if got := c.written(m, request); got != want {
+			t.Errorf("%s\n   got %s\n  want %s", request, got, want)
+		}
+	}
+	if got := c.written(m, `count "Lap" 1 2 3`); !strings.Contains(got, `sayFromTo takes 2 numbers, but the words around "Lap" have 3 (1, 2, 3)`) {
+		t.Errorf("three numbers for two blanks: %s", got)
+	}
+	got, err := build(m, c, []string{`say "Yes" 7 times`}, io.Discard)
+	if err != nil || !strings.Contains(got, "func main() {\n\tsayTimes(\"Yes\", 7)\n}\n") || !strings.Contains(got, "func sayTimes(text string, times int) {") {
+		t.Errorf("a call with two inputs: %v\n%s", err, got)
+	}
+	if strings.Contains(got, "func sayOften") || strings.Contains(got, "bufio") {
+		t.Errorf("more than the helper came along:\n%s", got)
+	}
+
+	// It runs with its numbers at both ends, alone and with itself.
+	defer func(old time.Duration) { checkTimeout = old }(checkTimeout)
+	checkTimeout = 5 * time.Second
+	if err := c.verify(io.Discard); err != nil {
+		t.Errorf("a good piece with a number failed its checks: %v", err)
+	}
+	broken := strings.Replace(sampleSource+timesPiece, "fmt.Println(count, text)", "fmt.Println(count, text, 100/(9-times))", 1)
+	if err := mustParse(t, broken).verify(io.Discard); err == nil || !strings.Contains(err.Error(), "stopped with an error") {
+		t.Errorf("a helper that breaks at the largest number: got %v", err)
+	}
+
+	// Saved and loaded, it writes the same.
+	path := filepath.Join(t.TempDir(), "model.gguf")
+	os.WriteFile(path, encode(m, c), 0o644)
+	m2, c2, err := readModel(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := build(m2, c2, []string{`say "Yes" 7 times`}, io.Discard); err != nil || again != got {
+		t.Errorf("after saving and loading: %v\n%s", err, again)
+	}
+}
+
+// What the shipped pieces write when a request brings numbers.
+func TestNewCodeWithNumbers(t *testing.T) {
+	c, err := parseFile(filepath.FromSlash(examplesFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, _ := readFamilies(filepath.FromSlash(familiesFile))
+	m, data := prepare(c, lines)
+	m.train(data)
+	c.trainPieces()
+
+	for request, want := range map[string]string{
+		// One text, with its number.
+		`say "Hi" 3 times`:                     `sayTextTimes "Hi" 3`,
+		`say "Hi" 50 times`:                    `sayTextTimes "Hi" 50`,
+		`SAY “Hi” 03 TIMES.`:                   `sayTextTimes "Hi" 3`,
+		`4 times print "Go"`:                   `sayTextTimes "Go" 4`,
+		`count "sheep" 5 times`:                `sayTextCounted "sheep" 5`,
+		`print "Lap" 2 times with a count`:     `sayTextCounted "Lap" 2`,
+		`print "Total:" 5`:                     `sayTextNumber "Total:" 5`,
+		`say "Left:" and the number 0`:         `sayTextNumber "Left:" 0`,
+		`print "Total:" 5 times`:               `sayTextTimes "Total:" 5`,
+		`say "Hello," with the answer`:         `sayAnswer "Hello,"`,
+		`say "Hello," with the answer 2 times`: `sayAnswerTimes "Hello," 2`,
+		// "1 time" is read like "1 times".
+		`say "Hi" 1 time`: `sayTextTimes "Hi" 1`,
+		// A number written as a word is not read, so the piece keeps its own.
+		`say "Hi" three times`: `sayTextTimes "Hi" (3 kept)`,
+		`count "Hi"`:           `sayTextCounted "Hi" (3 kept)`,
+		// Several texts: each has its own words and numbers.
+		`say "A" 2 times and "B" 5 times`:                                            `sayTextTimes "A" 2, sayTextTimes "B" 5`,
+		`say "A" 2 times, "B" 3 times and "C" 4 times`:                               `sayTextTimes "A" 2, sayTextTimes "B" 3, sayTextTimes "C" 4`,
+		`say "Ready" then count "Go" 3 times`:                                        `sayText "Ready", sayTextCounted "Go" 3`,
+		`say "Hip" 2 times then say "Hooray"`:                                        `sayTextTimes "Hip" 2, sayText "Hooray"`,
+		`ask "Name?" then say "Hi," with the answer 2 times then print "Points:" 10`: `askText "Name?", sayAnswerTimes "Hi," 2, sayTextNumber "Points:" 10`,
+		// A text with only a number of its own: the words before it, with that number.
+		`print "Total:" 5 and "Count:" 7`: `sayTextNumber "Total:" 5, sayTextNumber "Count:" 7`,
+		`say "A" 2 times and "B" 5`:       `sayTextTimes "A" 2, sayTextTimes "B" 5`,
+		`say "A" and "B" 3`:               `sayText "A", sayTextNumber "B" 3`,
+		// A text with nothing of its own: just like the text before it.
+		`print "A" 3 times and "B"`: `sayTextTimes "A" 3, sayTextTimes "B" 3`,
+		`print "A" and "B" 3 times`: `sayText "A", sayTextTimes "B" 3`,
+		// At the start of a request: like the first text that has words.
+		`"A", "B" and "C" 2 times`:     `sayTextTimes "A" 2, sayTextTimes "B" 2, sayTextTimes "C" 2`,
+		`"A" 4 and say "B" 2 times`:    `sayTextTimes "A" 4, sayTextTimes "B" 2`,
+		`"A" and ask "B" then say "C"`: `askText "A", askText "B", sayText "C"`,
+		// Still for the chooser, and what cannot be written.
+		`reverse "hello" 3 times`: `(not new code: the stored function reverseText)`,
+		`show the time "now"`:     `(not new code: the stored function showDateAndTime)`,
+		`"Hello" 3`:               `(don't know)`,
+		`count to 10`:             `(not new code: the stored function countUp)`,
+	} {
+		if got := c.written(m, request); got != want {
+			t.Errorf("%s\n   got %s\n  want %s", request, got, want)
+		}
+	}
+
+	for request, want := range map[string]string{
+		`say "Hi" 0 times`:                  "sayTextTimes takes a number from 1 to 1000 where it has 3; 0 is outside that",
+		`say "Hi" 5000 times`:               "5000 is outside that",
+		`say "Hi" 2 3 times`:                `sayTextTimes takes 1 number, but the words around "Hi" have 2 (2, 3)`,
+		`count from 1 to 10 and say "Done"`: "ask for that in a request of its own",
+		`print "Temp:" -5`:                  "the request has the number -5",
+		`print "Pi:" 3.14`:                  "the request has the number 3.14",
+		`say "Hi" 1,000 times`:              "the request has the number 1,000",
+	} {
+		if _, err := build(m, c, []string{request}, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got error %v, want one containing %q", request, err, want)
+		}
+	}
+	// A dash between two numbers is not a minus sign, and a list has spaces.
+	for _, text := range []string{"count from 1-10", "pages 3 - 5", "print 1, 2 and 3", "it ends. 5 times", "a-1"} {
+		if err := wholeNumbersOnly(text); err != nil {
+			t.Errorf("%q was refused: %v", text, err)
+		}
+	}
+	for request, want := range map[string]string{
+		"count to -5":    "the request has the number -5",
+		"count to 2.5":   "the request has the number 2.5",
+		"count to 1,000": "the request has the number 1,000",
+	} {
+		if _, err := build(m, c, []string{request}, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got error %v, want one containing %q", request, err, want)
+		}
+	}
+	// A function without a number blank still ignores numbers, as before.
+	if got, err := build(m, c, []string{"what time is it at 3.30"}, io.Discard); err != nil || !strings.Contains(got, "showDateAndTime()") {
+		t.Errorf("a number for a function without blanks: %v", err)
+	}
+
+	// The lines that are written, and the helpers that come along.
+	for request, want := range map[string]string{
+		`say "Hi" 3 times`:      "\tsayTimes(\"Hi\", 3)\n",
+		`count "sheep" 5 times`: "\tsayCounted(\"sheep\", 5)\n",
+		`print "Total:" 5`:      "\tfmt.Println(\"Total:\", 5)\n",
+		`ask "Name?" then say "Hi," with the answer 2 times`: "\tanswer = ask(\"Name?\" + \" \")\n\tsayTimes(\"Hi,\"+\" \"+answer, 2)\n",
+		`say "A" 2 times and count "B" 3 times`:              "\tsayTimes(\"A\", 2)\n\tsayCounted(\"B\", 3)\n",
+	} {
+		got, err := build(m, c, []string{request}, io.Discard)
+		if err != nil || !strings.Contains(got, "func main() {\n"+want+"}\n") {
+			t.Errorf("%s: got error %v and\n%s\nwant main to be\n%s", request, err, got, want)
+		}
+		for _, helper := range []string{"sayTimes", "sayCounted", "ask"} {
+			if strings.Contains(want, helper+"(") != strings.Contains(got, "func "+helper+"(") {
+				t.Errorf("%s: helper %s is missing or came along unasked:\n%s", request, helper, got)
+			}
+		}
+		if strings.Contains(got, "func sayText") || strings.Contains(got, "piece:") || strings.Contains(got, "blank:") {
+			t.Errorf("%s: a piece was written as a function:\n%s", request, got)
+		}
+		if formatted, err := format.Source([]byte(got)); err != nil || string(formatted) != got {
+			t.Errorf("%s: the program is not gofmt-clean (%v):\n%s", request, err, got)
+		}
+	}
+
+	// The note names every piece with its values.
+	var log strings.Builder
+	if _, err := build(m, c, []string{`say "Hi" 3 times and "Bye"`}, &log); err != nil || !strings.Contains(log.String(), `new code, one piece for each text: sayTextTimes "Hi" 3, sayTextTimes "Bye" 3`) {
+		t.Errorf("the note: %v %s", err, log.String())
+	}
+}
+
+// The writer's own test file is read like requests.txt. Every line of the
+// shipped one is written as it says, except the one request that is left for
+// the reader to teach, and one more label teaches that one too.
+func TestNewCodeFile(t *testing.T) {
+	const left, anchor, lesson = `repeat the text "Clap" 12 times`, "// label: echo \"Hello\"\n", "// label: print the text \"Hello\"\n"
+	source, err := os.ReadFile(filepath.FromSlash(examplesFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, _ := readFamilies(filepath.FromSlash(familiesFile))
+	pairs, err := readPairs(filepath.FromSlash(newCodeFile), "pieces")
+	if err != nil || len(pairs) < 60 {
+		t.Fatalf("%s: %d lines, %v", newCodeFile, len(pairs), err)
+	}
+	wrongFor := func(src string) (wrong []string) {
+		c := mustParse(t, src)
+		m, data := prepare(c, lines)
+		m.train(data)
+		c.trainPieces()
+		for _, p := range pairs {
+			if got := c.written(m, p.text); got != p.function {
+				wrong = append(wrong, p.text+" -> "+got)
+			}
+		}
+		return wrong
+	}
+	if wrong := wrongFor(string(source)); len(wrong) > 1 || (len(wrong) == 1 && !strings.HasPrefix(wrong[0], left+" -> (not new code")) {
+		t.Errorf("not written as %s says:\n%s", newCodeFile, strings.Join(wrong, "\n"))
+	}
+	if !strings.Contains(string(source), anchor) {
+		t.Fatalf("%s has no line %q to put the lesson after", examplesFile, anchor)
+	}
+	if wrong := wrongFor(strings.Replace(string(source), anchor, anchor+lesson, 1)); len(wrong) != 0 {
+		t.Errorf("with the label from the README added:\n%s", strings.Join(wrong, "\n"))
+	}
+
+	path := filepath.Join(t.TempDir(), "new-code.txt")
+	os.WriteFile(path, []byte("no tab here\n"), 0o644)
+	if _, err := readPairs(path, "pieces"); err == nil || !strings.Contains(err.Error(), "expected pieces<TAB>request") {
+		t.Errorf("a line without a tab: %v", err)
 	}
 }

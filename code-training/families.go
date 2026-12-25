@@ -72,6 +72,40 @@ func labelWords(label string) []string {
 	return voteWords(rest)
 }
 
+// anyNumber is how every number looks to the vote among the pieces. To that
+// vote "3 times" and "50 times" are the same words, so a label with one
+// number in it teaches the piece for all numbers.
+const anyNumber = "0"
+
+// pieceWords returns the words of a label that vote among the pieces: the
+// voting words outside the quotes, with every number written as anyNumber.
+func pieceWords(label string) []string {
+	return numbersAsOne(labelWords(label))
+}
+
+// numbersAsOne returns the words with every number written as anyNumber.
+func numbersAsOne(ws []string) []string {
+	out := make([]string, len(ws))
+	for i, w := range ws {
+		if _, isNumber := wholeNumber(w); isNumber {
+			w = anyNumber
+		}
+		out[i] = w
+	}
+	return out
+}
+
+// numbersIn returns the numbers among the words, as they are written.
+func numbersIn(ws []string) []string {
+	var out []string
+	for _, w := range ws {
+		if _, isNumber := wholeNumber(w); isNumber {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // forms returns the regular -s, -ed and -ing spellings of a word, by the
 // spelling rules taught in school. A word that already has one of those
 // endings gets nothing more, apart from the plural of an -ing word
@@ -263,7 +297,9 @@ func (m *matcher) spellings() []string {
 }
 
 // runWords prints the families in a model: all of them, or the ones the
-// given words belong to.
+// given words belong to. For a looked-up word it also says which vote uses
+// it. That explains where a request with text in quotes goes: a word that
+// only the functions use keeps it with the chooser.
 func runWords(modelPath string, ask []string) error {
 	m, c, err := readModel(modelPath)
 	if err != nil {
@@ -279,6 +315,9 @@ func runWords(modelPath string, ask []string) error {
 					if v.index[spelling] == id {
 						also = append(also, spelling)
 					}
+				}
+				if name == anyNumber {
+					also = []string{"(stands for any number)"}
 				}
 				fmt.Printf("%-14s %s\n", name, strings.Join(also, " "))
 			}
@@ -301,10 +340,42 @@ func runWords(modelPath string, ask []string) error {
 	}
 	for _, text := range ask {
 		for _, w := range words(text) {
-			if id, ok := m.index[w]; ok {
+			id, ofFunctions := m.index[w]
+			pid, ofPieces := 0, false
+			if v := c.pieceVote; v != nil {
+				if _, isNumber := wholeNumber(w); isNumber {
+					pid, ofPieces = v.index[anyNumber] // to the pieces every number is the same word
+				} else {
+					pid, ofPieces = v.index[w]
+				}
+			}
+			switch {
+			case ofFunctions:
 				show(id)
-			} else {
+			case ofPieces:
+				v := c.pieceVote
+				var also []string
+				for _, spelling := range v.spellings() {
+					if v.index[spelling] == pid {
+						also = append(also, spelling)
+					}
+				}
+				if v.vocab[pid] == anyNumber {
+					also = []string{"(stands for any number)"}
+				}
+				fmt.Printf("%-14s %s\n", v.vocab[pid], strings.Join(also, " "))
+			default:
 				fmt.Printf("%-14s (not a word the model knows)\n", w)
+				continue
+			}
+			if c.pieceVote != nil {
+				users := "the functions and the pieces"
+				if !ofPieces {
+					users = "the functions"
+				} else if !ofFunctions {
+					users = "the pieces"
+				}
+				fmt.Printf("%-14s used by: %s\n", "", users)
 			}
 		}
 	}
