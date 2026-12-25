@@ -14,8 +14,9 @@
 //
 // matcher.go picks the function, families.go decides which spellings count
 // as the same word, code.go writes the program, blanks.go fills in numbers
-// and text from the request, check.go proves the programs work, gguf.go
-// stores it all in a file Ollama can load.
+// and text from the request, writer.go writes new code for text in quotes,
+// check.go proves the programs work, gguf.go stores it all in a file Ollama
+// can load.
 package main
 
 import (
@@ -91,7 +92,12 @@ func runTrain(examplesPath, familiesPath, modelPath string) error {
 	for _, ex := range c.examples {
 		blanks += len(ex.blanks)
 	}
-	fmt.Printf("%d example functions, %d labels, %d blanks\n", len(c.examples), len(data), blanks)
+	labels, pieces := len(data)+len(c.pieceData), len(c.examples)-c.funcs
+	if pieces > 0 {
+		fmt.Printf("%d example functions and %d pieces, %d labels, %d blanks\n", c.funcs, pieces, labels, blanks)
+	} else {
+		fmt.Printf("%d example functions, %d labels, %d blanks\n", c.funcs, labels, blanks)
+	}
 	fmt.Printf("%d word families, known in %d spellings\n", len(m.vocab), len(m.index))
 	if err := c.verify(os.Stdout); err != nil {
 		return err
@@ -100,18 +106,30 @@ func runTrain(examplesPath, familiesPath, modelPath string) error {
 	if blanks > 0 {
 		fmt.Println("every function with blanks also runs with its smallest and largest values")
 	}
+	if pieces > 0 {
+		fmt.Println("the pieces also run together in one main, each of them twice")
+	}
 
 	m.train(data)
+	c.trainPieces()
 	wrong := 0
 	for i, ex := range c.examples {
+		vote, own := m, i
+		if ex.piece {
+			vote, own = c.pieceVote, i-c.funcs
+		}
 		for _, label := range ex.labels {
-			if got, _, _ := m.pick(label); got != i {
+			if got, _, _ := vote.choose(label); got != own {
 				wrong++
-				fmt.Printf("  confused: %q is a label of %s but picks %s\n", label, ex.name, c.examples[got].name)
+				other := c.examples[got].name
+				if ex.piece {
+					other = c.examples[c.funcs+got].name
+				}
+				fmt.Printf("  confused: %q is a label of %s but picks %s\n", label, ex.name, other)
 			}
 		}
 	}
-	fmt.Printf("training accuracy: %d of %d labels pick their own function\n", len(data)-wrong, len(data))
+	fmt.Printf("training accuracy: %d of %d labels pick their own example\n", labels-wrong, labels)
 
 	if err := os.WriteFile(modelPath, encode(m, c), 0o644); err != nil {
 		return err
@@ -120,38 +138,50 @@ func runTrain(examplesPath, familiesPath, modelPath string) error {
 	return nil
 }
 
-// prepare builds an untrained matcher and its training data from the labels.
-// families holds the lines of the families file. The matcher gets one row of
-// points per word family, named after the family, and knows every spelling
-// in it.
+// prepare builds the untrained matcher that chooses among the functions,
+// and its training data. When the examples have pieces it also prepares the
+// vote among the pieces and keeps it with the code. families holds the lines
+// of the families file.
 func prepare(c *code, families [][]string) (*matcher, []sample) {
+	c.pieceVote, c.pieceData = nil, nil
+	if c.funcs < len(c.examples) {
+		c.pieceVote, c.pieceData = prepareVote(c.examples[c.funcs:], families)
+	}
+	return prepareVote(c.examples[:c.funcs], families)
+}
+
+// prepareVote builds an untrained matcher over the given examples from their
+// labels. It gets one row of points per word family, named after the family,
+// and knows every spelling in it. Joining words and text in quotes are left
+// out.
+func prepareVote(examples []example, families [][]string) (*matcher, []sample) {
 	seen := map[string]bool{}
-	var labelWords []string
-	for _, ex := range c.examples {
+	var written []string
+	for _, ex := range examples {
 		for _, label := range ex.labels {
-			for _, w := range words(label) {
+			for _, w := range labelWords(label) {
 				if !seen[w] {
 					seen[w] = true
-					labelWords = append(labelWords, w)
+					written = append(written, w)
 				}
 			}
 		}
 	}
-	family := buildFamilies(families, labelWords)
+	family := buildFamilies(families, written)
 	seen = map[string]bool{}
 	var vocab []string
-	for _, w := range labelWords {
+	for _, w := range written {
 		if name := family[w]; !seen[name] {
 			seen[name] = true
 			vocab = append(vocab, name)
 		}
 	}
-	m := newMatcher(len(c.examples), vocab)
+	m := newMatcher(len(examples), vocab)
 	m.useFamilies(family)
 	var data []sample
-	for i, ex := range c.examples {
+	for i, ex := range examples {
 		for _, label := range ex.labels {
-			data = append(data, sample{i, m.lookup(words(label))})
+			data = append(data, sample{i, m.lookup(labelWords(label))})
 		}
 	}
 	return m, data
@@ -180,12 +210,23 @@ func (m *matcher) choose(request string) (int, []float64, error) {
 	return m.pick(rest)
 }
 
-// build turns requests into one program, one function per request. Numbers
-// and quoted text in a request go into the blanks of its function.
+// build turns requests into one program. A request is either handed to the
+// chooser, which picks one function and fills its blanks from the numbers
+// and quoted text of the request, or to the writer, which writes new code
+// from the texts in quotes.
 func build(m *matcher, c *code, requests []string, log io.Writer) (string, error) {
-	var steps []int
+	var steps []step
 	values := map[int][]string{}
 	for _, request := range requests {
+		if c.wantsNewCode(m, request) {
+			written, note, err := c.newCode(request)
+			if err != nil {
+				return "", err
+			}
+			fmt.Fprintf(log, "%q -> %s\n", request, note)
+			steps = append(steps, written...)
+			continue
+		}
 		class, p, err := m.choose(request)
 		if err != nil {
 			return "", fmt.Errorf("I don't know how to write %q yet: %v. Add an example to %s and train again", request, err, examplesFile)
@@ -205,13 +246,13 @@ func build(m *matcher, c *code, requests []string, log io.Writer) (string, error
 		if earlier, used := values[class]; used && strings.Join(earlier, "\n") != strings.Join(filled, "\n") {
 			return "", fmt.Errorf("one program can use %s with one set of values, but %q asks for different ones", c.examples[class].name, request)
 		}
+		values[class] = filled
 		if note != "" {
 			fmt.Fprintln(log, "  "+note)
-			values[class] = filled
 		}
-		steps = append(steps, class)
+		steps = append(steps, step{class, filled})
 	}
-	return c.filled(steps, values), nil
+	return c.write(steps), nil
 }
 
 func runWrite(modelPath string, requests []string, alsoRun bool) error {

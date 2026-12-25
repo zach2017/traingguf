@@ -25,12 +25,19 @@ import (
 
 const familiesFile = "examples/families.txt"
 
-// Joining words get no forms: "the" must not grow into "thing".
-var joiningWords = wordSet(`the and for you your are was were with that this
-	from have has had not but all any can its their them they then than what
-	when where which who why how into out off over under until each every
-	some more most will would could should there here also just only one two
-	three four five six seven eight nine ten`)
+// Joining words never vote. They stand in the labels of most functions, so
+// their votes say little about which function is wanted, and now and then
+// they outvote the word that matters, as the "a" did in "a calculator that
+// adds".
+var joiningWords = wordSet(`a an the of to and for in on it is me my i that
+	this with at by from as be are then`)
+
+// Other small words vote like any word but get no forms: "what" must not
+// grow into "whats", "whated" and "whating".
+var plainWords = wordSet(`you your was were have has had not but all any can
+	its their them they than what when where which who why how into out off
+	over under until each every some more most will would could should there
+	here also just only one two three four five six seven eight nine ten`)
 
 func wordSet(list string) map[string]bool {
 	set := map[string]bool{}
@@ -46,14 +53,33 @@ func isVowel(w string, i int) bool {
 	return strings.IndexByte("aeiou", w[i]) >= 0 && !(w[i] == 'u' && i > 0 && w[i-1] == 'q')
 }
 
+// voteWords returns the words of a text that take part in a vote: all of
+// them except the joining words.
+func voteWords(text string) []string {
+	var out []string
+	for _, w := range words(text) {
+		if !joiningWords[w] {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// labelWords returns the words of a label that vote. Text in quotes only
+// shows where a request will carry its own text, so it is left out.
+func labelWords(label string) []string {
+	_, rest := quotedIn(label)
+	return voteWords(rest)
+}
+
 // forms returns the regular -s, -ed and -ing spellings of a word, by the
 // spelling rules taught in school. A word that already has one of those
 // endings gets nothing more, apart from the plural of an -ing word
-// (string, strings). Short words, joining words and anything that is not
-// plain letters get no forms.
+// (string, strings). Short words, the small words listed above and anything
+// that is not plain letters get no forms.
 func forms(w string) []string {
 	n := len(w)
-	if n < 3 || joiningWords[w] {
+	if n < 3 || joiningWords[w] || plainWords[w] {
 		return nil
 	}
 	for i := 0; i < n; i++ {
@@ -239,9 +265,24 @@ func (m *matcher) spellings() []string {
 // runWords prints the families in a model: all of them, or the ones the
 // given words belong to.
 func runWords(modelPath string, ask []string) error {
-	m, _, err := readModel(modelPath)
+	m, c, err := readModel(modelPath)
 	if err != nil {
 		return err
+	}
+	if len(ask) == 0 && c.pieceVote != nil {
+		defer func() {
+			fmt.Println("\nThe words for writing new code, which choose among the pieces:")
+			v := c.pieceVote
+			for id, name := range v.vocab {
+				var also []string
+				for _, spelling := range v.spellings() {
+					if v.index[spelling] == id {
+						also = append(also, spelling)
+					}
+				}
+				fmt.Printf("%-14s %s\n", name, strings.Join(also, " "))
+			}
+		}()
 	}
 	members := make([][]string, len(m.vocab))
 	for _, spelling := range m.spellings() {

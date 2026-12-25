@@ -127,7 +127,7 @@
 <!-- ============================ Welcome ============================ -->
 <main id="welcome" class="mx-auto flex min-h-screen max-w-xl flex-col px-5 pb-10 pt-4">
   <div class="flex justify-end">
-    <a class="btn px-3" href="#12" data-github>
+    <a class="btn px-3" href="#13" data-github>
       <img class="github-mark" src="https://cdn.jsdelivr.net/npm/@primer/octicons@19/build/svg/mark-github-16.svg" alt="" width="18" height="18" onerror="this.remove()">
       <span>GitHub</span>
     </a>
@@ -143,11 +143,11 @@
     <li>Teach a model to write small programs from your example functions</li>
     <li>The math behind it, one small step at a time</li>
     <li>How to label, test and tune your own examples</li>
-    <li>Two upgrades: word families and fill-in blanks</li>
+    <li>Five upgrades, from word families to writing new code</li>
     <li>How your model differs from the big ones, such as Claude and Gemini</li>
     <li>Running it locally, then a quiz and a certificate at 75%</li>
   </ul>
-  <p class="mt-3 text-soft">About 40 minutes. It reads well on a phone.</p>
+  <p class="mt-3 text-soft">About 45 minutes. It reads well on a phone.</p>
 
   <h2 class="mt-8 text-lg font-bold">Choose your look</h2>
   <div data-widget="theme" class="mt-2"></div>
@@ -165,7 +165,7 @@
       <button type="button" class="btn px-3" data-pop="contents">Contents</button>
       <h1 class="sr-only sm:not-sr-only sm:ml-1 sm:min-w-0 sm:flex-1 sm:truncate sm:font-bold">Tiny models tutorial</h1>
       <span class="flex-1 sm:hidden"></span>
-      <a class="btn px-3" href="#12" data-github>
+      <a class="btn px-3" href="#13" data-github>
         <img class="github-mark" src="https://cdn.jsdelivr.net/npm/@primer/octicons@19/build/svg/mark-github-16.svg" alt="" width="18" height="18" onerror="this.remove()">
         <span>GitHub</span>
       </a>
@@ -230,7 +230,7 @@ question	How do I reset my password?</pre>
       </div>
 
       <h3>Do it for real</h3>
-      <p>These three commands do the same thing on your computer. You type them in a <button type="button" class="term" data-pop="terminal">terminal</button>. <a href="#10">Chapter 10</a> goes through it step by step.</p>
+      <p>These three commands do the same thing on your computer. You type them in a <button type="button" class="term" data-pop="terminal">terminal</button>. <a href="#11">Chapter 11</a> goes through it step by step.</p>
       <div data-widget="os" class="mt-3"></div>
       <div data-os="unix"><pre class="cmd">bash setup.sh
 bash run.sh train
@@ -501,7 +501,7 @@ hello hi</pre>
       <p>This function has two blanks: the 1 and the 10. The rules for filling a blank are short.</p>
       <ul>
         <li>A number goes in when it is written in digits: 20, not twenty.</li>
-        <li>Text goes in when it is inside double quotes.</li>
+        <li>Text goes in when it is inside double quotes, and the function has a blank for text.</li>
         <li>Values go in from the back. One number fills the last blank, so "count to 20" changes the 10.</li>
         <li>More numbers than blanks? The program stops and says so. It does not guess.</li>
         <li>Each number blank has a smallest and a largest value it will take.</li>
@@ -509,7 +509,7 @@ hello hi</pre>
 
       <div class="try">
         <h3>Fill a blank</h3>
-        <p class="mt-2 text-soft">Ask for a program with a number in it, or with text in double quotes.</p>
+        <p class="mt-2 text-soft">Ask for a program with a number in it. The fourth example fills a blank for text.</p>
         <label class="mt-3 block font-bold" for="ask-blank">Your request</label>
         <input id="ask-blank" class="field mt-1" autocomplete="off">
         <div id="blank-chips" class="mt-2 flex flex-wrap gap-2"></div>
@@ -517,6 +517,7 @@ hello hi</pre>
       </div>
 
       <p>The model still does one job: it chooses the function. Copying the 20 into the code is done by ordinary program code, after the model has chosen.</p>
+      <p>A request that only says or asks a text, such as <em>say "Good morning"</em>, is handled in a new way. The next chapter shows it.</p>
       <button type="button" class="more" data-pop="whynotmodel">More: why can't the model fill the blank itself?</button>
       <button type="button" class="more" data-pop="blankcheck">More: how do you know a filled-in program works?</button>
 
@@ -524,8 +525,74 @@ hello hi</pre>
     </section>
 
     <!-- 10 -->
-    <section class="chapter" data-title="Run it on your own computer" hidden>
+    <section class="chapter" data-title="Word order, and writing something new" hidden>
       <p class="num" aria-hidden="true">10</p>
+      <h2 tabindex="-1">Word order, and writing something new</h2>
+      <p class="lead">Three more upgrades. Small words stop voting, the order of words starts to count, and the program learns to write code that is not stored anywhere.</p>
+
+      <h3>Upgrade 3: joining words stop voting</h3>
+      <p>After chapter 9 the model passed every test. Then someone typed "a calculator that adds", with one small word in front, and it picked the hello function.</p>
+      <p>The "a" did it. That word is in the labels of nine of the twelve functions, and in none of the labels for adding. So the model had learned that "a" means: not the adding function. That vote was stronger than the vote of "adds".</p>
+      <p>Words such as a, the, to, for, and, is and it only join other words together. They say almost nothing about what you want. The trainer now leaves them out of the vote, in the labels and in your request.</p>
+
+      <div class="try">
+        <h3>Which words vote?</h3>
+        <p class="mt-2 text-soft">Type a request to see what happens to each of its words.</p>
+        <label class="mt-3 block font-bold" for="ask-vote">Your request</label>
+        <input id="ask-vote" class="field mt-1" autocomplete="off">
+        <div id="vote-chips" class="mt-2 flex flex-wrap gap-2"></div>
+        <div id="words-result" class="mt-4" aria-live="polite"></div>
+      </div>
+
+      <h3>Upgrade 4: word order for numbers</h3>
+      <p>In chapter 9, numbers went into blanks from the back. That is right for "count to 20". It was wrong for "count from 5": the 5 landed in the last blank, and the program counted from 1 to 5.</p>
+      <p>The labels already hold the answer. One of them says "count from 1 to 10". The trainer looks at the word in front of each number: "from" stands before the 1, and "to" stands before the 10. A number in your request now goes to the blank that has the same word in front of it.</p>
+      <ul>
+        <li>"count from 5" changes the start and keeps the 10.</li>
+        <li>"count to 20 from 5" counts from 5 to 20, although the numbers come the other way round.</li>
+        <li>A number with no such word in front of it still goes in from the back.</li>
+      </ul>
+
+      <div class="try">
+        <h3>Numbers in any order</h3>
+        <p class="mt-2 text-soft">Move the numbers around and watch the blanks.</p>
+        <label class="mt-3 block font-bold" for="ask-order">Your request</label>
+        <input id="ask-order" class="field mt-1" autocomplete="off">
+        <div id="order-chips" class="mt-2 flex flex-wrap gap-2"></div>
+        <div id="order-result" class="mt-4" aria-live="polite"></div>
+      </div>
+
+      <h3>Upgrade 5: writing something new</h3>
+      <p>Until now every program came out of the model file whole. The model could choose, but it could not write. Now the project can write a little: programs that print texts and ask questions, as many as you like.</p>
+      <p>It does this with <strong>pieces</strong>. A piece is a tiny example with one blank for text and the line <code>// piece: yes</code>. This is one of the three in the sample:</p>
+      <pre id="piece-function" class="cmd" style="tab-size:4"></pre>
+      <ul>
+        <li><code>sayText</code> prints a text.</li>
+        <li><code>askText</code> asks a question and remembers the answer.</li>
+        <li><code>sayAnswer</code> prints a text, followed by the last answer.</li>
+      </ul>
+      <p>Put your texts in double quotes. For every text, one piece is written into <code>main</code>, in the order you gave them. The words around a text choose its piece, so here the order of your words matters. In <em>ask "Name?" and say "Hi"</em>, the word "ask" belongs to the first text and "say" to the second.</p>
+
+      <div class="try">
+        <h3>Write a new program</h3>
+        <p class="mt-2 text-soft">Say or ask one or more texts. Use "then" or "and" between them.</p>
+        <label class="mt-3 block font-bold" for="ask-new">Your request</label>
+        <input id="ask-new" class="field mt-1" autocomplete="off">
+        <div id="new-chips" class="mt-2 flex flex-wrap gap-2"></div>
+        <div id="new-result" class="mt-4" aria-live="polite"></div>
+      </div>
+
+      <p>The program in the box was not stored anywhere. It was put together from your request, one line for each text.</p>
+      <button type="button" class="more" data-pop="choose-or-write">More: when does it choose, and when does it write?</button>
+      <button type="button" class="more" data-pop="new-checked">More: is new code checked like the stored functions?</button>
+      <button type="button" class="more" data-pop="no-pairs">More: why the vote itself still ignores word order</button>
+
+      <p class="remember"><strong>Remember:</strong> the function is still chosen with single words. Word order is used where it is safe: the word in front of a number, and the words around a text.</p>
+    </section>
+
+    <!-- 11 -->
+    <section class="chapter" data-title="Run it on your own computer" hidden>
+      <p class="num" aria-hidden="true">11</p>
       <h2 tabindex="-1">Run it on your own computer</h2>
       <p class="lead">Everything here runs on an ordinary laptop. No graphics card, no account, no fee.</p>
 
@@ -551,15 +618,18 @@ bash run.sh score</pre></div>
 bash setup.sh
 bash train.sh
 bash run.sh "ask for a name and say hello"
-bash run.sh "count from 5 to 20"
+bash run.sh "count to 20 from 5"
+bash run.sh 'ask "Your name?" and say "Hello," with the answer'
 bash run.sh words flipping</pre></div>
       <div data-os="win"><pre class="cmd">cd code-training
 .\setup.bat
 .\train.bat
 .\run.bat "ask for a name and say hello"
-.\run.bat "count from 5 to 20"
+.\run.bat "count to 20 from 5"
 .\run.bat words flipping</pre></div>
-      <p>The <code>run</code> lines with a request write the program, save it as <code>generated/main.go</code>, and run it so you can try it. The second one fills two blanks. The last line shows which word family "flipping" belongs to.</p>
+      <p>The <code>run</code> lines with a request write the program, save it as <code>generated/main.go</code>, and run it so you can try it. "count to 20 from 5" fills two blanks. The last line shows which word family "flipping" belongs to.</p>
+      <p data-os="unix">The line with the two texts in quotes writes new code. The whole request sits inside single quotes so that the terminal passes the double quotes on.</p>
+      <p data-os="win">To write new code on Windows, start the chat with <code>.\run.bat</code> alone and type the request there, for example: <code>ask "Your name?" and say "Hello," with the answer</code></p>
 
       <h3>4. Optional: load it into Ollama</h3>
       <p>Install <button type="button" class="term" data-pop="ollama">Ollama</button>, open it, then run this in the <code>code-training</code> folder:</p>
@@ -573,7 +643,7 @@ ollama run code-writer "count to ten"</pre></div>
       <p>Install <button type="button" class="term" data-pop="llamacpp">llama.cpp</button>. Then start a chat with the model file and type a request. In the <code>code-training</code> folder:</p>
       <pre class="cmd">llama cli -m code-model.gguf</pre>
       <p>For the sentence model, use <code>model.gguf</code> in the main folder. Older versions of llama.cpp call the command <code>llama-cli</code>.</p>
-      <p>The Go program, Ollama and llama.cpp choose the same function for the same request. Two things happen in the Go program only: blanks are filled, and text in double quotes is kept out of the vote. Inside Ollama and llama.cpp, "count to 20" gives the function with its own numbers.</p>
+      <p>The Go program, Ollama and llama.cpp choose the same function for the same request. Three things happen in the Go program only: blanks are filled, text in double quotes is kept out of the vote, and new code is written. Inside Ollama and llama.cpp, "count to 20" gives the function with its own numbers.</p>
 
       <button type="button" class="more" data-pop="whylocal">More: why run it locally?</button>
       <button type="button" class="more" data-pop="speed">More: how fast is it on a plain CPU?</button>
@@ -583,9 +653,9 @@ ollama run code-writer "count to ten"</pre></div>
       <p class="remember"><strong>Remember:</strong> locally means on your own machine. It is private, it is free, and the same input always gives the same answer.</p>
     </section>
 
-    <!-- 11 -->
+    <!-- 12 -->
     <section class="chapter" data-title="How the big models learn to code" hidden>
-      <p class="num" aria-hidden="true">11</p>
+      <p class="num" aria-hidden="true">12</p>
       <h2 tabindex="-1">How the big models learn to code</h2>
       <p class="lead">Full-size models are never given the rules of a language. They get a mountain of examples, and a score.</p>
 
@@ -617,16 +687,16 @@ ollama run code-writer "count to ten"</pre></div>
         <table class="votes" style="font-variant-numeric:normal">
           <thead><tr><th>Compare</th><th style="text-align:left">Your code model</th><th style="text-align:left">A big model</th></tr></thead>
           <tbody>
-            <tr><th>What it does</th><td style="text-align:left">Picks 1 of 12 finished functions</td><td style="text-align:left">Writes its answer one token at a time</td></tr>
-            <tr><th>Numbers it learned</th><td style="text-align:left">1,224</td><td style="text-align:left">Billions</td></tr>
-            <tr><th>Word order</th><td style="text-align:left">Ignored</td><td style="text-align:left">Used</td></tr>
+            <tr><th>What it does</th><td style="text-align:left">Picks 1 of 12 finished functions, or joins a few ready-made pieces</td><td style="text-align:left">Writes its answer one token at a time</td></tr>
+            <tr><th>Numbers it learned</th><td style="text-align:left">1,098</td><td style="text-align:left">Billions</td></tr>
+            <tr><th>Word order</th><td style="text-align:left">Used in two small places</td><td style="text-align:left">Used everywhere</td></tr>
             <tr><th>A word it never saw</th><td style="text-align:left">Counts as zero</td><td style="text-align:left">Usually worked out from the words around it</td></tr>
             <tr><th>How it goes wrong</th><td style="text-align:left">Picks the wrong function</td><td style="text-align:left">Can write code that looks right and is not</td></tr>
             <tr><th>Training</th><td style="text-align:left">Under a second on a laptop</td><td style="text-align:left">Weeks or months on thousands of special chips</td></tr>
           </tbody>
         </table>
       </div>
-      <p>The 1,224 is 102 word families times 12 functions: one number for each pair. The makers of the big models do not publish their exact sizes.</p>
+      <p>The 1,098 is 86 word families times 12 functions, plus 22 word families times 3 pieces: one number for each pair. The makers of the big models do not publish their exact sizes.</p>
       <button type="button" class="more" data-pop="stages">More: how the training differs, stage by stage</button>
       <button type="button" class="more" data-pop="grow">More: eight ways to make yours more like the big ones</button>
       <p>The longer version is in <a href="code-training/TUTORIAL.md">code-training/TUTORIAL.md</a>.</p>
@@ -634,9 +704,9 @@ ollama run code-writer "count to ten"</pre></div>
       <p class="remember"><strong>Remember:</strong> examples plus a score. Nobody writes the rules by hand.</p>
     </section>
 
-    <!-- 12 -->
+    <!-- 13 -->
     <section class="chapter" data-title="The repo, and building your own" hidden>
-      <p class="num" aria-hidden="true">12</p>
+      <p class="num" aria-hidden="true">13</p>
       <h2 tabindex="-1">The repo, and building your own</h2>
       <p class="lead">Everything in this tutorial is one folder of files. Here is the map, and where to go next.</p>
 
@@ -666,17 +736,17 @@ ollama run code-writer "count to ten"</pre></div>
       <p class="remember"><strong>Remember:</strong> start small, measure, then grow.</p>
     </section>
 
-    <!-- 13 -->
+    <!-- 14 -->
     <section class="chapter" data-title="Quiz" hidden>
-      <p class="num" aria-hidden="true">13</p>
+      <p class="num" aria-hidden="true">14</p>
       <h2 tabindex="-1">Quiz</h2>
-      <p class="lead">Sixteen questions. Get twelve or more right, which is 75%, to unlock your certificate.</p>
+      <p class="lead">Twenty questions. Get fifteen or more right, which is 75%, to unlock your certificate.</p>
       <div id="quiz" class="mt-6"></div>
     </section>
 
-    <!-- 14 -->
+    <!-- 15 -->
     <section class="chapter" data-title="Certificate" hidden>
-      <p class="num" aria-hidden="true">14</p>
+      <p class="num" aria-hidden="true">15</p>
       <h2 tabindex="-1">Certificate</h2>
       <div id="certificate"></div>
     </section>
@@ -886,9 +956,10 @@ ollama run code-writer "count to ten"</pre></div>
   <p>When a function needs something, such as a name or a number, it asks the person at the keyboard.</p>
 </template>
 <template id="pop-notnew" data-title="Can it write new code?">
-  <p>No. It picks the closest function you gave it and hands it back. The only thing a request can change is a blank, such as the number in "count to 20". Chapter 9 explains blanks.</p>
+  <p>Mostly no. It picks the closest function you gave it and hands it back. A request can change a blank, such as the number in "count to 20". Chapter 9 explains blanks.</p>
+  <p>Chapter 10 shows the one kind of new code it can write: programs that print texts and ask questions.</p>
   <p>Ask for something it has no function for, and you get the nearest match, or "I don't know" when none of your words are known.</p>
-  <p>That limit is also why its programs work: each one was tested before the model was saved. Chapter 11 explains how full-size models write code they were never shown.</p>
+  <p>That limit is also why its programs work: each one was tested before the model was saved. Chapter 12 explains how full-size models write code they were never shown.</p>
 </template>
 <template id="pop-failcheck" data-title="A failed check">
   <p>Suppose someone types a minus where the plus should be in the adding function. Training prints this and does not save a model:</p>
@@ -909,7 +980,7 @@ First number: Second number: 3 + 4 = -1</pre>
   <div data-step="Rules have no dictionary">
     <p>The rules only look at letters. They do not know which words are real.</p>
     <p>So from "hello" they also make "helloed", and from "fahrenheit" they make "fahrenheiting". Nobody types those. Each one costs a few hundred bytes in the model file and does no harm.</p>
-    <p>The sample model ends up with 102 word families in 331 spellings.</p>
+    <p>The sample model ends up with about four spellings for every word family.</p>
   </div>
   <div data-step="Words that only look alike">
     <p>Sometimes a made-up form is a real word that means something else.</p>
@@ -930,7 +1001,7 @@ First number: Second number: 3 + 4 = -1</pre>
 </template>
 <template id="pop-backfire" data-title="How a family can backfire">
   <p>The families file says that "flip" means "reverse". That fixes "flip a string around".</p>
-  <p>Now ask for "flip a coin". The model is 99% sure you want <code>reverseText</code>, because "flip" carries all the points of "reverse".</p>
+  <p>Now ask for "flip a coin". The model is sure you want <code>reverseText</code>, because "flip" carries all the points of "reverse".</p>
   <p>Every word you add to a family is one more way to be wrong. Add a word only when people really use it for that job, and rerun your whole test list afterward.</p>
 </template>
 <template id="pop-whynotmodel" data-title="Why can't the model fill the blank itself?">
@@ -960,7 +1031,7 @@ First number: Second number: 3 + 4 = -1</pre>
 </template>
 <template id="pop-stages" data-title="How the training differs">
   <div data-step="Your model: one short stage">
-    <p>Your model learns from 53 labels that you wrote. Only the table of points is adjusted: 200 rounds, well under a second.</p>
+    <p>Your model learns from 69 labels that you wrote. Only the tables of points are adjusted: 200 rounds, well under a second.</p>
     <p>The rest of the model file is filled in by the Go program with fixed numbers. None of that is learned.</p>
     <p>Running each program is a gate. A failure stops training, but it teaches the model nothing.</p>
   </div>
@@ -984,15 +1055,16 @@ First number: Second number: 3 + 4 = -1</pre>
 </template>
 <template id="pop-grow" data-title="Eight ways to grow your model">
   <div data-step="Built into this project">
-    <p>Two of the eight are done. Chapter 9 showed both.</p>
+    <p>Chapters 9 and 10 showed these.</p>
     <ul>
-      <li><strong>1. Word forms and families.</strong> "counting" counts as "count", and "flip" as "reverse".</li>
-      <li><strong>3. Blanks.</strong> A number or quoted text from the request goes into the function.</li>
+      <li><strong>1. Word forms and families.</strong> "counting" counts as "count", and "flip" as "reverse". Joining words no longer vote.</li>
+      <li><strong>3. Blanks.</strong> A number or quoted text from the request goes into the function, and the word in front of a number says where.</li>
+      <li><strong>A first small writer.</strong> New code for texts in quotes, put together from pieces. It is a small step toward number 7.</li>
     </ul>
   </div>
   <div data-step="Still instant on any laptop">
     <ul>
-      <li><strong>2. Word pairs.</strong> Count "times table" or "not happy" as one thing. That gives the model a little sense of word order.</li>
+      <li><strong>2. Word pairs.</strong> Count "times table" or "not happy" as one thing in the vote. This was tried on the sample data and not kept: with pairs, the model got 1 or 2 of its 96 test requests wrong. It needs more than the 53 labels that the functions have.</li>
       <li><strong>4. Splitting requests.</strong> Turn "ask my name, then count to ten" into two steps. The program can already put several functions into one <code>main</code>.</li>
     </ul>
   </div>
@@ -1004,10 +1076,55 @@ First number: Second number: 3 + 4 = -1</pre>
   </div>
   <div data-step="The long road">
     <ul>
-      <li><strong>7. A tiny writer of your own.</strong> A model with two to four layers and real attention can train on a laptop. It needs far more than 53 examples.</li>
+      <li><strong>7. A tiny writer of your own.</strong> A model with two to four layers and real attention can train on a laptop. It needs far more than 69 examples.</li>
       <li><strong>8. Learn from a big model.</strong> Have a big model write thousands of request and program pairs. Keep only the ones that pass your checks, and train the small model on those.</li>
     </ul>
-    <p>Steps 5 to 8 are not part of this project. For steps 7 and 8, the list "Learn more and build bigger" in chapter 12 is a place to start.</p>
+    <p>Steps 5 to 8 are not part of this project. For steps 7 and 8, the list "Learn more and build bigger" in chapter 13 is a place to start.</p>
+  </div>
+</template>
+<template id="pop-choose-or-write" data-title="Choose or write?">
+  <div data-step="Three things must be true">
+    <p>The project writes new code when:</p>
+    <ol>
+      <li>the request has text in double quotes,</li>
+      <li>a word outside the quotes is a word of the pieces, such as "say" or "ask",</li>
+      <li>and no word outside the quotes points to a stored function alone.</li>
+    </ol>
+    <p>Otherwise the chooser takes the request, as before.</p>
+  </div>
+  <div data-step="An example of each">
+    <p><em>say "Hi" and ask "Your name?"</em> is written new. "say" and "ask" are words of the pieces.</p>
+    <p><em>reverse "hello"</em> goes to the chooser. "reverse" belongs to a stored function, so that function wins. It has no blank for text, and the program tells you the text was not used.</p>
+  </div>
+  <div data-step="Two small votes">
+    <p>The pieces have a model of their own. It is trained the same way as the chooser, on the labels of the pieces, and it only chooses among the pieces.</p>
+    <p>Inside Ollama and llama.cpp only the chooser exists. New code is written by the project's <code>run</code> script and by this page.</p>
+  </div>
+</template>
+<template id="pop-new-checked" data-title="Is new code checked?">
+  <p>The pieces are checked, in three ways, every time you train.</p>
+  <ul>
+    <li>Each piece is compiled and run by itself, like any function.</li>
+    <li>Each piece is run with awkward text in its blank: quote marks, a backslash, a percent sign.</li>
+    <li>All the pieces are run together in one <code>main</code>, each of them twice, because that is how new code uses them.</li>
+  </ul>
+  <p>Your exact program is new, so nobody has run it before. It is made only of those checked lines with your texts in them, and <code>run</code> compiles it before running it.</p>
+  <p>A text can be 60 characters long. Quote marks and backslashes inside it are made safe before they go into the code.</p>
+</template>
+<template id="pop-no-pairs" data-title="Why the vote still ignores word order">
+  <div data-step="The usual way: word pairs">
+    <p>A common way to add word order to a vote is to count pairs of words. "times table" then counts as one thing, and "table times" does not.</p>
+    <p>This was tried on the sample data in two ways: a bonus for each pair, and pairs trained together with the single words.</p>
+  </div>
+  <div data-step="What happened">
+    <p>The test list has 96 requests. With single words the model gets all 96 right. With pairs it got 94 or 95.</p>
+    <p>The request it lost: "multiplying a number by one through ten" moved from the times table to the counting function.</p>
+    <p>Off the test list there was one clear gain: "ask for a sentence" moved to the function that counts words. Losing more than you gain is no upgrade. So pairs were left out of the vote.</p>
+  </div>
+  <div data-step="Why it does not work here">
+    <p>The model has 53 labels for its functions. They hold 143 different pairs of words, and 129 of those appear only once. A pair seen once teaches very little.</p>
+    <p>A big model reads billions of sentences. Every pair, and every longer run of words, appears many times. That is why word order works for the big models and does not work for a vote this small.</p>
+    <p>The same test showed what does work: dropping the joining words fixed "a calculator that adds" and broke nothing.</p>
   </div>
 </template>
 <template id="pop-answerkey" data-title="Why not copy the test request?">
@@ -1018,8 +1135,8 @@ First number: Second number: 3 + 4 = -1</pre>
 <template id="pop-passmark" data-title="What score is good enough?">
   <p>It depends on what a wrong answer costs. For a fun project, most answers right is fine.</p>
   <p>For something people rely on, agree on a pass mark before you start. Write it down, and do not release a change that scores below it.</p>
-  <p>In this project the sample code model gets all 64 of its test requests right with the two upgrades from chapter 9, and 59 of 64 without them. The sample sentence model gets 6 of 9.</p>
-  <p>A perfect score on a short list is not a promise. "a calculator that adds" is not on the list, and it still picks the wrong function.</p>
+  <p>In this project the sample code model gets all 96 of its test requests right with the upgrades from chapters 9 and 10, and 89 of 96 without them. The sample sentence model gets 6 of 9.</p>
+  <p>A perfect score on a short list is not a promise. "flip a coin" is not on the list, and the model is sure it means: reverse a text.</p>
 </template>
 <template id="pop-whylocal" data-title="Why run it locally?">
   <ul>
@@ -1034,7 +1151,7 @@ First number: Second number: 3 + 4 = -1</pre>
   <p>Measured on a computer with two processor cores and no graphics card:</p>
   <ul>
     <li>Training the sentence model: under a hundredth of a second</li>
-    <li>Training the code model, which also compiles and runs 18 programs: under 10 seconds the first time, about 1 second after that</li>
+    <li>Training the code model, which also compiles and runs 28 programs: under 10 seconds the first time, about 2 seconds after that</li>
     <li>One answer through Ollama: about 5 thousandths of a second</li>
     <li>Memory used by llama.cpp with the sentence model loaded: about 23 MB</li>
   </ul>
@@ -1124,8 +1241,9 @@ First number: Second number: 3 + 4 = -1</pre>
 </template>
 
 <script type="application/json" id="data-sentences">[["positive","I love this product, it works great"],["positive","The service was fast and friendly"],["positive","Best purchase I have made all year"],["positive","Really happy with the quality"],["positive","Setup was easy and it runs perfectly"],["negative","This broke after two days"],["negative","Terrible support, nobody answered my email"],["negative","I want a refund, it does not work"],["negative","The quality is awful and it feels cheap"],["negative","Very slow and full of problems"],["question","How do I reset my password?"],["question","What time does the store open?"],["question","Where can I download the manual?"],["question","Does this come in other colors?"],["question","Can you tell me how long shipping takes?"]]</script>
+<script type="application/json" id="data-plan">{"units":[{"text":"// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)","imports":["\"bufio\"","\"os\""]},{"text":"// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}","imports":["\"fmt\"","\"os\"","\"strings\""]},{"text":"// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}","imports":["\"strconv\"","\"fmt\""]},{"text":"// answer holds the last line the user typed when a piece asked a question.\nvar answer string","imports":[]},{"text":"// sayHello prints a greeting.\nfunc sayHello() {\n\tfmt.Println(\"Hello, world!\")\n}","imports":["\"fmt\""]},{"text":"// countUp prints the whole numbers from a first number up to a last\n// number, one per line.\nfunc countUp() {\n\tfor number := 1; number \u003c= 10; number++ {\n\t\tfmt.Println(number)\n\t}\n}","imports":["\"fmt\""]},{"text":"// printTriangle draws a triangle of stars, one more star on each row.\nfunc printTriangle() {\n\tfor row := 1; row \u003c= 5; row++ {\n\t\tfmt.Println(strings.Repeat(\"*\", row))\n\t}\n}","imports":["\"fmt\"","\"strings\""]},{"text":"// showDateAndTime prints today's date and the current time.\nfunc showDateAndTime() {\n\tnow := time.Now()\n\tfmt.Println(\"Today is\", now.Format(\"Monday, 2 January 2006\"))\n\tfmt.Println(\"The time is\", now.Format(\"15:04\"))\n}","imports":["\"time\"","\"fmt\""]},{"text":"// greetByName asks for a name and says hello to that person.\nfunc greetByName() {\n\tname := ask(\"What is your name? \")\n\tfmt.Printf(\"Hello, %s!\\n\", name)\n}","imports":["\"fmt\""]},{"text":"// addTwoNumbers asks for two whole numbers and prints their sum.\nfunc addTwoNumbers() {\n\tfirst := askNumber(\"First number: \")\n\tsecond := askNumber(\"Second number: \")\n\tfmt.Printf(\"%d + %d = %d\\n\", first, second, first+second)\n}","imports":["\"fmt\""]},{"text":"// printTimesTable asks for a number and prints its times table up to 10.\nfunc printTimesTable() {\n\tnumber := askNumber(\"Which times table? \")\n\tfor step := 1; step \u003c= 10; step++ {\n\t\tfmt.Printf(\"%d x %d = %d\\n\", number, step, number*step)\n\t}\n}","imports":["\"fmt\""]},{"text":"// checkEvenOrOdd asks for a whole number and says whether it is even or odd.\nfunc checkEvenOrOdd() {\n\tnumber := askNumber(\"Type a whole number: \")\n\tif number%2 == 0 {\n\t\tfmt.Println(number, \"is even.\")\n\t} else {\n\t\tfmt.Println(number, \"is odd.\")\n\t}\n}","imports":["\"fmt\""]},{"text":"// reverseText asks for some text and prints it backwards.\nfunc reverseText() {\n\tletters := []rune(ask(\"Type some text: \"))\n\tfor left, right := 0, len(letters)-1; left \u003c right; left, right = left+1, right-1 {\n\t\tletters[left], letters[right] = letters[right], letters[left]\n\t}\n\tfmt.Println(string(letters))\n}","imports":["\"fmt\""]},{"text":"// countWords asks for a sentence and prints how many words it has.\nfunc countWords() {\n\tsentence := ask(\"Type a sentence: \")\n\tfmt.Println(\"Number of words:\", len(strings.Fields(sentence)))\n}","imports":["\"fmt\"","\"strings\""]},{"text":"// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.\nfunc convertCelsius() {\n\tcelsius, err := strconv.ParseFloat(ask(\"Temperature in Celsius: \"), 64)\n\tif err != nil {\n\t\tfmt.Println(\"That is not a number.\")\n\t\treturn\n\t}\n\tfmt.Printf(\"%.1f°C is %.1f°F\\n\", celsius, celsius*9/5+32)\n}","imports":["\"strconv\"","\"fmt\""]},{"text":"// echoUntilQuit repeats every line the user types until they type quit.\nfunc echoUntilQuit() {\n\tfor {\n\t\tline := ask(\"Type something (or quit): \")\n\t\tif line == \"quit\" {\n\t\t\tfmt.Println(\"Goodbye!\")\n\t\t\treturn\n\t\t}\n\t\tfmt.Println(\"You typed:\", line)\n\t}\n}","imports":["\"fmt\""]},{"text":"// sayText prints one line of text.\nfunc sayText() {\n\tfmt.Println(\"Hello\")\n}","imports":["\"fmt\""]},{"text":"// askText asks a question, waits for the user to type a line, and remembers\n// it as the answer.\nfunc askText() {\n\tanswer = ask(\"What is your name?\" + \" \")\n}","imports":[]},{"text":"// sayAnswer prints a text followed by the last answer the user typed.\nfunc sayAnswer() {\n\tfmt.Println(\"Hello,\", answer)\n}","imports":["\"fmt\""]}],"names":["sayHello","countUp","printTriangle","showDateAndTime","greetByName","addTwoNumbers","printTimesTable","checkEvenOrOdd","reverseText","countWords","convertCelsius","echoUntilQuit","sayText","askText","sayAnswer"],"ofExample":[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18],"needs":[[4],[5],[6],[7],[8,1,0],[9,2,1,0],[10,2,1,0],[11,2,1,0],[12,1,0],[13,1,0],[14,1,0],[15,1,0],[16],[17,3,1,0],[18,3]],"blanks":[[{"text":true,"at":62,"size":15,"cues":[]}],[{"text":false,"at":126,"size":1,"min":0,"max":1000,"cues":["from"]},{"text":false,"at":139,"size":2,"min":0,"max":1000,"cues":["to"]}],[{"text":false,"at":116,"size":1,"min":1,"max":40,"cues":[]}],[],[],[],[],[],[],[],[],[],[{"text":true,"at":66,"size":7,"cues":[]}],[{"text":true,"at":129,"size":20,"cues":[]}],[{"text":true,"at":103,"size":8,"cues":[]}]],"pieces":[false,false,false,false,false,false,false,false,false,false,false,false,true,true,true],"funcIds":[0,1,2,3,4,5,6,7,8,9,10,11],"pieceIds":[12,13,14],"pieceList":[{"name":"sayText","labels":["say \"Hello\"","print \"Hello\"","show \"Hello\" on the screen","display the message \"Hello\"","write the line \"Hello\"","tell the user \"Hello\""],"input":[],"output":["Hello"],"source":"// sayText prints one line of text.\n//\n// piece: yes\n// label: say \"Hello\"\n// label: print \"Hello\"\n// label: show \"Hello\" on the screen\n// label: display the message \"Hello\"\n// label: write the line \"Hello\"\n// label: tell the user \"Hello\"\n// blank: \"Hello\"\n// output: Hello\nfunc sayText() {\n\tfmt.Println(\"Hello\")\n}"},{"name":"askText","labels":["ask \"What is your name?\"","ask the user \"What is your name?\"","ask the question \"What is your name?\"","prompt the user with \"What is your name?\"","get the user's reply to \"What is your name?\""],"input":["Ada"],"output":["What is your name?"],"source":"// askText asks a question, waits for the user to type a line, and remembers\n// it as the answer.\n//\n// piece: yes\n// label: ask \"What is your name?\"\n// label: ask the user \"What is your name?\"\n// label: ask the question \"What is your name?\"\n// label: prompt the user with \"What is your name?\"\n// label: get the user's reply to \"What is your name?\"\n// blank: \"What is your name?\"\n// input: Ada\n// output: What is your name?\nfunc askText() {\n\tanswer = ask(\"What is your name?\" + \" \")\n}"},{"name":"sayAnswer","labels":["say \"Hello,\" with the answer","say \"Hello,\" and the answer","print \"Hello,\" and what they answered","show \"Hello,\" followed by the answer","answer back with \"Hello,\""],"input":[],"output":["Hello,"],"source":"// sayAnswer prints a text followed by the last answer the user typed.\n//\n// piece: yes\n// label: say \"Hello,\" with the answer\n// label: say \"Hello,\" and the answer\n// label: print \"Hello,\" and what they answered\n// label: show \"Hello,\" followed by the answer\n// label: answer back with \"Hello,\"\n// blank: \"Hello,\"\n// output: Hello,\nfunc sayAnswer() {\n\tfmt.Println(\"Hello,\", answer)\n}"}]}</script>
 <script type="application/json" id="data-families">"# Word families: the words on one line count as the same word.\n#\n# The trainer already knows regular word forms. From \"count\" in a label it\n# makes counts, counted and counting. This file is for the rest:\n#\n#   - Words that mean the same. The first word names the family.\n#   - Words that must stay apart. A line with one word keeps that word on\n#     its own, so the word-form rules can't attach it to another word.\n#\n# Run \"./run.sh words\" to see every family the model ends up with.\n\n# Words that mean the same in requests for these examples\nreverse flip backwards backward\nrepeat echo\nadd plus\nhello hi\nquit stop exit\nstar asterisk\ntext string\ntime clock\ncelsius centigrade\n\n# \"times\" would be taken for a form of \"time\" (the clock). Here it means\n# multiply, so it goes in that family.\nmultiply times multiplication\n\n# \"evening\" would be taken for \"even\" + \"ing\". It has nothing to do with\n# even numbers, so it stays on its own.\nevening\n"</script>
-<script type="application/json" id="data-code">[{"name":"sayHello","labels":["say hello","print hello world","write a hello world program","show a greeting on the screen","display a welcome message"],"input":[],"output":["Hello, world!"],"source":"// sayHello prints a greeting.\n//\n// label: say hello\n// label: print hello world\n// label: write a hello world program\n// label: show a greeting on the screen\n// label: display a welcome message\n// blank: \"Hello, world!\"\n// output: Hello, world!\nfunc sayHello() {\n\tfmt.Println(\"Hello, world!\")\n}","program":"package main\n\nimport \"fmt\"\n\nfunc main() {\n\tsayHello()\n}\n\n// sayHello prints a greeting.\nfunc sayHello() {\n\tfmt.Println(\"Hello, world!\")\n}\n","blanks":[{"text":true,"at":119,"size":15,"min":0,"max":0}]},{"name":"countUp","labels":["count from 1 to 10","print the numbers one to ten","show a list of numbers from 1 up to 10","count to ten","counting numbers"],"input":[],"output":["1","10"],"source":"// countUp prints the whole numbers from a first number up to a last\n// number, one per line.\n//\n// label: count from 1 to 10\n// label: print the numbers one to ten\n// label: show a list of numbers from 1 up to 10\n// label: count to ten\n// label: counting numbers\n// blank: 1\n// blank: 10\n// output: 1\n// output: 10\nfunc countUp() {\n\tfor number := 1; number \u003c= 10; number++ {\n\t\tfmt.Println(number)\n\t}\n}","program":"package main\n\nimport \"fmt\"\n\nfunc main() {\n\tcountUp()\n}\n\n// countUp prints the whole numbers from a first number up to a last\n// number, one per line.\nfunc countUp() {\n\tfor number := 1; number \u003c= 10; number++ {\n\t\tfmt.Println(number)\n\t}\n}\n","blanks":[{"text":false,"at":182,"size":1,"min":0,"max":1000},{"text":false,"at":195,"size":2,"min":0,"max":1000}]},{"name":"printTriangle","labels":["print a triangle of stars","draw a triangle made of stars","show a star pattern","print a pyramid shape with asterisks"],"input":[],"output":["*","*****"],"source":"// printTriangle draws a triangle of stars, one more star on each row.\n//\n// label: print a triangle of stars\n// label: draw a triangle made of stars\n// label: show a star pattern\n// label: print a pyramid shape with asterisks\n// blank: 5 min 1 max 40\n// output: *\n// output: *****\nfunc printTriangle() {\n\tfor row := 1; row \u003c= 5; row++ {\n\t\tfmt.Println(strings.Repeat(\"*\", row))\n\t}\n}","program":"package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\tprintTriangle()\n}\n\n// printTriangle draws a triangle of stars, one more star on each row.\nfunc printTriangle() {\n\tfor row := 1; row \u003c= 5; row++ {\n\t\tfmt.Println(strings.Repeat(\"*\", row))\n\t}\n}\n","blanks":[{"text":false,"at":194,"size":1,"min":1,"max":40}]},{"name":"showDateAndTime","labels":["print the current date and time","show what time it is now","display today's date","what is the time","tell me the date"],"input":[],"output":["Today is","The time is"],"source":"// showDateAndTime prints today's date and the current time.\n//\n// label: print the current date and time\n// label: show what time it is now\n// label: display today's date\n// label: what is the time\n// label: tell me the date\n// output: Today is\n// output: The time is\nfunc showDateAndTime() {\n\tnow := time.Now()\n\tfmt.Println(\"Today is\", now.Format(\"Monday, 2 January 2006\"))\n\tfmt.Println(\"The time is\", now.Format(\"15:04\"))\n}","program":"package main\n\nimport (\n\t\"fmt\"\n\t\"time\"\n)\n\nfunc main() {\n\tshowDateAndTime()\n}\n\n// showDateAndTime prints today's date and the current time.\nfunc showDateAndTime() {\n\tnow := time.Now()\n\tfmt.Println(\"Today is\", now.Format(\"Monday, 2 January 2006\"))\n\tfmt.Println(\"The time is\", now.Format(\"15:04\"))\n}\n","blanks":[]},{"name":"greetByName","labels":["ask for a name and say hello","greet the user by name","read the user's name and print a greeting","what is your name","ask who the person is and welcome them"],"input":["Ada"],"output":["Hello, Ada!"],"source":"// greetByName asks for a name and says hello to that person.\n//\n// label: ask for a name and say hello\n// label: greet the user by name\n// label: read the user's name and print a greeting\n// label: what is your name\n// label: ask who the person is and welcome them\n// input: Ada\n// output: Hello, Ada!\nfunc greetByName() {\n\tname := ask(\"What is your name? \")\n\tfmt.Printf(\"Hello, %s!\\n\", name)\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\tgreetByName()\n}\n\n// greetByName asks for a name and says hello to that person.\nfunc greetByName() {\n\tname := ask(\"What is your name? \")\n\tfmt.Printf(\"Hello, %s!\\n\", name)\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n","blanks":[]},{"name":"addTwoNumbers","labels":["ask for two numbers and print their sum","add two numbers typed by the user","read two numbers and show the total","sum of two numbers","adding numbers together"],"input":["3","4"],"output":["3 + 4 = 7"],"source":"// addTwoNumbers asks for two whole numbers and prints their sum.\n//\n// label: ask for two numbers and print their sum\n// label: add two numbers typed by the user\n// label: read two numbers and show the total\n// label: sum of two numbers\n// label: adding numbers together\n// input: 3\n// input: 4\n// output: 3 + 4 = 7\nfunc addTwoNumbers() {\n\tfirst := askNumber(\"First number: \")\n\tsecond := askNumber(\"Second number: \")\n\tfmt.Printf(\"%d + %d = %d\\n\", first, second, first+second)\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\taddTwoNumbers()\n}\n\n// addTwoNumbers asks for two whole numbers and prints their sum.\nfunc addTwoNumbers() {\n\tfirst := askNumber(\"First number: \")\n\tsecond := askNumber(\"Second number: \")\n\tfmt.Printf(\"%d + %d = %d\\n\", first, second, first+second)\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n\n// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}\n","blanks":[]},{"name":"printTimesTable","labels":["ask for a number and print its times table","show the multiplication table for a number","multiply a number by 1 to 10","print a times table"],"input":["7"],"output":["7 x 1 = 7","7 x 10 = 70"],"source":"// printTimesTable asks for a number and prints its times table up to 10.\n//\n// label: ask for a number and print its times table\n// label: show the multiplication table for a number\n// label: multiply a number by 1 to 10\n// label: print a times table\n// input: 7\n// output: 7 x 1 = 7\n// output: 7 x 10 = 70\nfunc printTimesTable() {\n\tnumber := askNumber(\"Which times table? \")\n\tfor step := 1; step \u003c= 10; step++ {\n\t\tfmt.Printf(\"%d x %d = %d\\n\", number, step, number*step)\n\t}\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tprintTimesTable()\n}\n\n// printTimesTable asks for a number and prints its times table up to 10.\nfunc printTimesTable() {\n\tnumber := askNumber(\"Which times table? \")\n\tfor step := 1; step \u003c= 10; step++ {\n\t\tfmt.Printf(\"%d x %d = %d\\n\", number, step, number*step)\n\t}\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n\n// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}\n","blanks":[]},{"name":"checkEvenOrOdd","labels":["ask for a number and say if it is even or odd","check whether a number is even","is the number odd or even","tell me if a number is odd"],"input":["9"],"output":["9 is odd"],"source":"// checkEvenOrOdd asks for a whole number and says whether it is even or odd.\n//\n// label: ask for a number and say if it is even or odd\n// label: check whether a number is even\n// label: is the number odd or even\n// label: tell me if a number is odd\n// input: 9\n// output: 9 is odd\nfunc checkEvenOrOdd() {\n\tnumber := askNumber(\"Type a whole number: \")\n\tif number%2 == 0 {\n\t\tfmt.Println(number, \"is even.\")\n\t} else {\n\t\tfmt.Println(number, \"is odd.\")\n\t}\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tcheckEvenOrOdd()\n}\n\n// checkEvenOrOdd asks for a whole number and says whether it is even or odd.\nfunc checkEvenOrOdd() {\n\tnumber := askNumber(\"Type a whole number: \")\n\tif number%2 == 0 {\n\t\tfmt.Println(number, \"is even.\")\n\t} else {\n\t\tfmt.Println(number, \"is odd.\")\n\t}\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n\n// askNumber asks until the user types a whole number.\nfunc askNumber(question string) int {\n\tfor {\n\t\tnumber, err := strconv.Atoi(ask(question))\n\t\tif err == nil {\n\t\t\treturn number\n\t\t}\n\t\tfmt.Println(\"Please type a whole number, such as 42.\")\n\t}\n}\n","blanks":[]},{"name":"reverseText","labels":["ask for a word and print it backwards","reverse the text the user types","read a sentence and show it in reverse","spell a word backwards"],"input":["hello"],"output":["olleh"],"source":"// reverseText asks for some text and prints it backwards.\n//\n// label: ask for a word and print it backwards\n// label: reverse the text the user types\n// label: read a sentence and show it in reverse\n// label: spell a word backwards\n// input: hello\n// output: olleh\nfunc reverseText() {\n\tletters := []rune(ask(\"Type some text: \"))\n\tfor left, right := 0, len(letters)-1; left \u003c right; left, right = left+1, right-1 {\n\t\tletters[left], letters[right] = letters[right], letters[left]\n\t}\n\tfmt.Println(string(letters))\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\treverseText()\n}\n\n// reverseText asks for some text and prints it backwards.\nfunc reverseText() {\n\tletters := []rune(ask(\"Type some text: \"))\n\tfor left, right := 0, len(letters)-1; left \u003c right; left, right = left+1, right-1 {\n\t\tletters[left], letters[right] = letters[right], letters[left]\n\t}\n\tfmt.Println(string(letters))\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n","blanks":[]},{"name":"countWords","labels":["ask for a sentence and count the words","count how many words the user types","read a line of text and print the number of words","word count"],"input":["the quick brown fox"],"output":["Number of words: 4"],"source":"// countWords asks for a sentence and prints how many words it has.\n//\n// label: ask for a sentence and count the words\n// label: count how many words the user types\n// label: read a line of text and print the number of words\n// label: word count\n// input: the quick brown fox\n// output: Number of words: 4\nfunc countWords() {\n\tsentence := ask(\"Type a sentence: \")\n\tfmt.Println(\"Number of words:\", len(strings.Fields(sentence)))\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\tcountWords()\n}\n\n// countWords asks for a sentence and prints how many words it has.\nfunc countWords() {\n\tsentence := ask(\"Type a sentence: \")\n\tfmt.Println(\"Number of words:\", len(strings.Fields(sentence)))\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n","blanks":[]},{"name":"convertCelsius","labels":["convert celsius to fahrenheit","ask for a temperature and convert it to fahrenheit","change degrees celsius into fahrenheit","temperature converter"],"input":["100"],"output":["212.0°F"],"source":"// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.\n//\n// label: convert celsius to fahrenheit\n// label: ask for a temperature and convert it to fahrenheit\n// label: change degrees celsius into fahrenheit\n// label: temperature converter\n// input: 100\n// output: 212.0°F\nfunc convertCelsius() {\n\tcelsius, err := strconv.ParseFloat(ask(\"Temperature in Celsius: \"), 64)\n\tif err != nil {\n\t\tfmt.Println(\"That is not a number.\")\n\t\treturn\n\t}\n\tfmt.Printf(\"%.1f°C is %.1f°F\\n\", celsius, celsius*9/5+32)\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tconvertCelsius()\n}\n\n// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.\nfunc convertCelsius() {\n\tcelsius, err := strconv.ParseFloat(ask(\"Temperature in Celsius: \"), 64)\n\tif err != nil {\n\t\tfmt.Println(\"That is not a number.\")\n\t\treturn\n\t}\n\tfmt.Printf(\"%.1f°C is %.1f°F\\n\", celsius, celsius*9/5+32)\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n","blanks":[]},{"name":"echoUntilQuit","labels":["repeat what the user types until they type quit","echo every line back","keep reading lines and print each one","copy my input to the screen until I say stop"],"input":["hello","quit"],"output":["You typed: hello","Goodbye!"],"source":"// echoUntilQuit repeats every line the user types until they type quit.\n//\n// label: repeat what the user types until they type quit\n// label: echo every line back\n// label: keep reading lines and print each one\n// label: copy my input to the screen until I say stop\n// input: hello\n// input: quit\n// output: You typed: hello\n// output: Goodbye!\nfunc echoUntilQuit() {\n\tfor {\n\t\tline := ask(\"Type something (or quit): \")\n\t\tif line == \"quit\" {\n\t\t\tfmt.Println(\"Goodbye!\")\n\t\t\treturn\n\t\t}\n\t\tfmt.Println(\"You typed:\", line)\n\t}\n}","program":"package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\techoUntilQuit()\n}\n\n// echoUntilQuit repeats every line the user types until they type quit.\nfunc echoUntilQuit() {\n\tfor {\n\t\tline := ask(\"Type something (or quit): \")\n\t\tif line == \"quit\" {\n\t\t\tfmt.Println(\"Goodbye!\")\n\t\t\treturn\n\t\t}\n\t\tfmt.Println(\"You typed:\", line)\n\t}\n}\n\n// keyboard reads what the user types.\nvar keyboard = bufio.NewReader(os.Stdin)\n\n// ask prints a question and returns the line the user types. The program\n// ends if there is nothing left to read.\nfunc ask(question string) string {\n\tfmt.Print(question)\n\tline, err := keyboard.ReadString('\\n')\n\tif err != nil && line == \"\" {\n\t\tfmt.Println()\n\t\tos.Exit(0)\n\t}\n\treturn strings.TrimSpace(line)\n}\n","blanks":[]}]</script>
+<script type="application/json" id="data-code">[{"name":"sayHello","labels":["say hello","print hello world","write a hello world program","show a greeting on the screen","display a welcome message"],"input":[],"output":["Hello, world!"],"source":"// sayHello prints a greeting.\n//\n// label: say hello\n// label: print hello world\n// label: write a hello world program\n// label: show a greeting on the screen\n// label: display a welcome message\n// blank: \"Hello, world!\"\n// output: Hello, world!\nfunc sayHello() {\n\tfmt.Println(\"Hello, world!\")\n}"},{"name":"countUp","labels":["count from 1 to 10","print the numbers one to ten","show a list of numbers from 1 up to 10","count to ten","counting numbers"],"input":[],"output":["1","10"],"source":"// countUp prints the whole numbers from a first number up to a last\n// number, one per line.\n//\n// label: count from 1 to 10\n// label: print the numbers one to ten\n// label: show a list of numbers from 1 up to 10\n// label: count to ten\n// label: counting numbers\n// blank: 1\n// blank: 10\n// output: 1\n// output: 10\nfunc countUp() {\n\tfor number := 1; number \u003c= 10; number++ {\n\t\tfmt.Println(number)\n\t}\n}"},{"name":"printTriangle","labels":["print a triangle of stars","draw a triangle made of stars","show a star pattern","print a pyramid shape with asterisks"],"input":[],"output":["*","*****"],"source":"// printTriangle draws a triangle of stars, one more star on each row.\n//\n// label: print a triangle of stars\n// label: draw a triangle made of stars\n// label: show a star pattern\n// label: print a pyramid shape with asterisks\n// blank: 5 min 1 max 40\n// output: *\n// output: *****\nfunc printTriangle() {\n\tfor row := 1; row \u003c= 5; row++ {\n\t\tfmt.Println(strings.Repeat(\"*\", row))\n\t}\n}"},{"name":"showDateAndTime","labels":["print the current date and time","show what time it is now","display today's date","what is the time","tell me the date"],"input":[],"output":["Today is","The time is"],"source":"// showDateAndTime prints today's date and the current time.\n//\n// label: print the current date and time\n// label: show what time it is now\n// label: display today's date\n// label: what is the time\n// label: tell me the date\n// output: Today is\n// output: The time is\nfunc showDateAndTime() {\n\tnow := time.Now()\n\tfmt.Println(\"Today is\", now.Format(\"Monday, 2 January 2006\"))\n\tfmt.Println(\"The time is\", now.Format(\"15:04\"))\n}"},{"name":"greetByName","labels":["ask for a name and say hello","greet the user by name","read the user's name and print a greeting","what is your name","ask who the person is and welcome them"],"input":["Ada"],"output":["Hello, Ada!"],"source":"// greetByName asks for a name and says hello to that person.\n//\n// label: ask for a name and say hello\n// label: greet the user by name\n// label: read the user's name and print a greeting\n// label: what is your name\n// label: ask who the person is and welcome them\n// input: Ada\n// output: Hello, Ada!\nfunc greetByName() {\n\tname := ask(\"What is your name? \")\n\tfmt.Printf(\"Hello, %s!\\n\", name)\n}"},{"name":"addTwoNumbers","labels":["ask for two numbers and print their sum","add two numbers typed by the user","read two numbers and show the total","sum of two numbers","adding numbers together"],"input":["3","4"],"output":["3 + 4 = 7"],"source":"// addTwoNumbers asks for two whole numbers and prints their sum.\n//\n// label: ask for two numbers and print their sum\n// label: add two numbers typed by the user\n// label: read two numbers and show the total\n// label: sum of two numbers\n// label: adding numbers together\n// input: 3\n// input: 4\n// output: 3 + 4 = 7\nfunc addTwoNumbers() {\n\tfirst := askNumber(\"First number: \")\n\tsecond := askNumber(\"Second number: \")\n\tfmt.Printf(\"%d + %d = %d\\n\", first, second, first+second)\n}"},{"name":"printTimesTable","labels":["ask for a number and print its times table","show the multiplication table for a number","multiply a number by 1 to 10","print a times table"],"input":["7"],"output":["7 x 1 = 7","7 x 10 = 70"],"source":"// printTimesTable asks for a number and prints its times table up to 10.\n//\n// label: ask for a number and print its times table\n// label: show the multiplication table for a number\n// label: multiply a number by 1 to 10\n// label: print a times table\n// input: 7\n// output: 7 x 1 = 7\n// output: 7 x 10 = 70\nfunc printTimesTable() {\n\tnumber := askNumber(\"Which times table? \")\n\tfor step := 1; step \u003c= 10; step++ {\n\t\tfmt.Printf(\"%d x %d = %d\\n\", number, step, number*step)\n\t}\n}"},{"name":"checkEvenOrOdd","labels":["ask for a number and say if it is even or odd","check whether a number is even","is the number odd or even","tell me if a number is odd"],"input":["9"],"output":["9 is odd"],"source":"// checkEvenOrOdd asks for a whole number and says whether it is even or odd.\n//\n// label: ask for a number and say if it is even or odd\n// label: check whether a number is even\n// label: is the number odd or even\n// label: tell me if a number is odd\n// input: 9\n// output: 9 is odd\nfunc checkEvenOrOdd() {\n\tnumber := askNumber(\"Type a whole number: \")\n\tif number%2 == 0 {\n\t\tfmt.Println(number, \"is even.\")\n\t} else {\n\t\tfmt.Println(number, \"is odd.\")\n\t}\n}"},{"name":"reverseText","labels":["ask for a word and print it backwards","reverse the text the user types","read a sentence and show it in reverse","spell a word backwards"],"input":["hello"],"output":["olleh"],"source":"// reverseText asks for some text and prints it backwards.\n//\n// label: ask for a word and print it backwards\n// label: reverse the text the user types\n// label: read a sentence and show it in reverse\n// label: spell a word backwards\n// input: hello\n// output: olleh\nfunc reverseText() {\n\tletters := []rune(ask(\"Type some text: \"))\n\tfor left, right := 0, len(letters)-1; left \u003c right; left, right = left+1, right-1 {\n\t\tletters[left], letters[right] = letters[right], letters[left]\n\t}\n\tfmt.Println(string(letters))\n}"},{"name":"countWords","labels":["ask for a sentence and count the words","count how many words the user types","read a line of text and print the number of words","word count"],"input":["the quick brown fox"],"output":["Number of words: 4"],"source":"// countWords asks for a sentence and prints how many words it has.\n//\n// label: ask for a sentence and count the words\n// label: count how many words the user types\n// label: read a line of text and print the number of words\n// label: word count\n// input: the quick brown fox\n// output: Number of words: 4\nfunc countWords() {\n\tsentence := ask(\"Type a sentence: \")\n\tfmt.Println(\"Number of words:\", len(strings.Fields(sentence)))\n}"},{"name":"convertCelsius","labels":["convert celsius to fahrenheit","ask for a temperature and convert it to fahrenheit","change degrees celsius into fahrenheit","temperature converter"],"input":["100"],"output":["212.0°F"],"source":"// convertCelsius asks for a temperature in Celsius and prints it in Fahrenheit.\n//\n// label: convert celsius to fahrenheit\n// label: ask for a temperature and convert it to fahrenheit\n// label: change degrees celsius into fahrenheit\n// label: temperature converter\n// input: 100\n// output: 212.0°F\nfunc convertCelsius() {\n\tcelsius, err := strconv.ParseFloat(ask(\"Temperature in Celsius: \"), 64)\n\tif err != nil {\n\t\tfmt.Println(\"That is not a number.\")\n\t\treturn\n\t}\n\tfmt.Printf(\"%.1f°C is %.1f°F\\n\", celsius, celsius*9/5+32)\n}"},{"name":"echoUntilQuit","labels":["repeat what the user types until they type quit","echo every line back","keep reading lines and print each one","copy my input to the screen until I say stop"],"input":["hello","quit"],"output":["You typed: hello","Goodbye!"],"source":"// echoUntilQuit repeats every line the user types until they type quit.\n//\n// label: repeat what the user types until they type quit\n// label: echo every line back\n// label: keep reading lines and print each one\n// label: copy my input to the screen until I say stop\n// input: hello\n// input: quit\n// output: You typed: hello\n// output: Goodbye!\nfunc echoUntilQuit() {\n\tfor {\n\t\tline := ask(\"Type something (or quit): \")\n\t\tif line == \"quit\" {\n\t\t\tfmt.Println(\"Goodbye!\")\n\t\t\treturn\n\t\t}\n\t\tfmt.Println(\"You typed:\", line)\n\t}\n}"}]</script>
 
 <script>
 'use strict';
@@ -1202,12 +1320,23 @@ function words(text) {
 // ---------- word families ----------
 // The same steps as families.go in the project.
 
-// Joining words get no forms: "the" must not grow into "thing".
-const JOINING = new Set(`the and for you your are was were with that this
-  from have has had not but all any can its their them they then than what
-  when where which who why how into out off over under until each every
-  some more most will would could should there here also just only one two
-  three four five six seven eight nine ten`.split(/\s+/));
+// Joining words never vote. They stand in the labels of most functions, so
+// their votes say little, and now and then they outvote the word that
+// matters, as the "a" did in "a calculator that adds".
+const JOINING = new Set('a an the of to and for in on it is me my i that this with at by from as be are then'.split(' '));
+
+// Other small words vote like any word but get no forms.
+const PLAIN = new Set(`you your was were have has had not but all any can
+  its their them they than what when where which who why how into out off
+  over under until each every some more most will would could should there
+  here also just only one two three four five six seven eight nine ten`.split(/\s+/));
+
+// The words of a text that take part in a vote.
+const voteWords = text => words(text).filter(w => !JOINING.has(w));
+
+// The words of a label that vote. Text in quotes only shows where a request
+// will carry its own text, so it is left out.
+const labelWords = label => voteWords(quotedIn(label).rest);
 
 // The u of "qu" is not a vowel: quit doubles its t like any short word.
 const isVowel = (w, i) => 'aeiou'.includes(w[i]) && !(w[i] === 'u' && i > 0 && w[i - 1] === 'q');
@@ -1225,7 +1354,7 @@ function doublesLast(w) {
 // forms returns the regular -s, -ed and -ing spellings of a word.
 function forms(w) {
   const n = w.length;
-  if (n < 3 || JOINING.has(w) || !/^[a-z]+$/.test(w)) return [];
+  if (n < 3 || JOINING.has(w) || PLAIN.has(w) || !/^[a-z]+$/.test(w)) return [];
   if (w.endsWith('ing')) return [w + 's'];
   if ((w.endsWith('ed') && !w.endsWith('eed')) || (w.endsWith('s') && !w.endsWith('ss'))) return [];
   const last = w[n - 1], cut = w.slice(0, -1);
@@ -1285,7 +1414,6 @@ function buildFamilies(lines, labelWords) {
   return family;
 }
 
-
 // ---------- blanks ----------
 // The same steps as blanks.go in the project.
 
@@ -1299,74 +1427,164 @@ function wholeNumber(s) {
   return s.length > 9 ? BLANK_CEILING + 1 : Number(s || '0');
 }
 
-const numbersIn = request => words(request).filter(w => wholeNumber(w) !== null);
-
-// quotedIn returns the pieces of text a request puts in double quotes,
-// straight or curly, and the request without them. Words inside quotes are
-// something to print, not something to do, so they stay out of the vote.
-function quotedIn(request) {
-  const quoted = [];
-  let rest = '', open = false, start = 0, end = 0;
+// textsIn splits a request at its texts in double quotes, straight or curly.
+// gaps has one more entry than texts: the words before the first text,
+// between each two, and after the last.
+function textsIn(request) {
+  const texts = [], gaps = [];
+  let open = false, start = 0, last = 0, gap = '';
   for (let i = 0; i < request.length; i++) {
     const ch = request[i];
     if (ch !== '"' && ch !== '\u201c' && ch !== '\u201d') continue;
     if (open) {
       const text = request.slice(start, i).trim();
-      if (text) quoted.push(text);
-      end = i + 1;
+      if (text) { texts.push(text); gaps.push(gap); gap = ''; }
+      last = i + 1;
     } else {
-      rest += request.slice(end, i) + ' ';
+      gap += request.slice(last, i) + ' ';
       start = i + 1;
+      last = i;
     }
     open = !open;
   }
-  return { quoted, rest: rest + (open ? request.slice(start - 1) : request.slice(end)) };
+  gaps.push(gap + request.slice(last)); // a quote mark that never closes is left as it is
+  return { texts, gaps };
+}
+
+// quotedIn returns the texts a request puts in double quotes, and the
+// request without them.
+function quotedIn(request) {
+  const { texts, gaps } = textsIn(request);
+  return { quoted: texts, rest: gaps.join(' ') };
 }
 
 const quoteText = text => '"' + text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 
+// textValue checks a text from a request and writes it as Go source.
+function textValue(name, text) {
+  const n = [...text].length;
+  if (n > TEXT_MAX) return { problem: `the text for ${name} can be ${TEXT_MAX} characters at most; this one has ${n}` };
+  if (!PRINTABLE.test(text)) return { problem: `the text for ${name} can have letters, numbers, spaces and punctuation only` };
+  return { value: quoteText(text) };
+}
+
 // fillBlanks works out what goes into a function's blanks for one request.
 // It returns { values, note }: the new text for each blank, or '' where the
-// blank keeps its own value. Values go in from the back: the last number in
-// the request fills the last number blank. More values than blanks is
-// refused with { problem }.
+// blank keeps its own value. A number that follows one of a blank's cue
+// words goes into that blank: "from 5". The other numbers go in from the
+// back, and so does text. More values than blanks is refused with
+// { problem }.
 function fillBlanks(name, source, blanks, request) {
-  if (!blanks.length) return { values: null, note: '' };
-  const values = blanks.map(() => '');
   const { quoted, rest } = quotedIn(request);
-  for (const kind of [
-    { text: false, found: numbersIn(rest), one: 'numbers', many: 'numbers' },
-    { text: true, found: quoted, one: 'text', many: 'pieces of text in quotes' },
-  ]) {
-    let slots = blanks.map((b, i) => i).filter(i => blanks[i].text === kind.text);
-    if (!slots.length) continue;
-    if (kind.found.length > slots.length) {
-      const room = slots.length > 1 ? `${slots.length} blanks` : '1 blank';
-      return { problem: `${name} has ${room} for ${kind.one}, but the request has ${kind.found.length} ${kind.many} (${kind.found.join(', ')}); leave only what should go into the program` };
-    }
-    slots = slots.slice(slots.length - kind.found.length);
-    for (let i = 0; i < kind.found.length; i++) {
-      const b = blanks[slots[i]], found = kind.found[i];
-      if (b.text) {
-        const n = [...found].length;
-        if (n > TEXT_MAX) return { problem: `the text for ${name} can be ${TEXT_MAX} characters at most; this one has ${n}` };
-        if (!PRINTABLE.test(found)) return { problem: `the text for ${name} can have letters, numbers, spaces and punctuation only` };
-        values[slots[i]] = quoteText(found);
-        continue;
+  const numberSlots = [], textSlots = [];
+  blanks.forEach((b, i) => (b.text ? textSlots : numberSlots).push(i));
+  const unused = quoted.length && !textSlots.length ? `the text in quotes was not used, because ${name} has no blank for text` : '';
+  if (!blanks.length) return { values: null, note: unused };
+  const values = blanks.map(() => '');
+  const tooMany = (slots, one, found, many) => ({
+    problem: `${name} has ${slots > 1 ? slots + ' blanks' : '1 blank'} for ${one}, but the request has ${found.length} ${many} (${found.join(', ')}); leave only what should go into the program`,
+  });
+
+  // Numbers: first by the word in front of them, then from the back.
+  const ws = words(rest), numbers = [], before = [];
+  ws.forEach((w, i) => { if (wholeNumber(w) !== null) { numbers.push(w); before.push(i ? ws[i - 1] : ''); } });
+  if (numberSlots.length && numbers.length > numberSlots.length) return tooMany(numberSlots.length, 'numbers', numbers, 'numbers');
+  if (numberSlots.length) {
+    const place = numbers.map(() => -1), taken = new Set();
+    numbers.forEach((_, j) => {
+      for (const slot of numberSlots) {
+        if (!taken.has(slot) && blanks[slot].cues.includes(before[j])) { place[j] = slot; taken.add(slot); break; }
       }
-      const n = wholeNumber(found);
+    });
+    let free = numberSlots.filter(slot => !taken.has(slot));
+    free = free.slice(free.length - place.filter(at => at < 0).length);
+    for (let j = 0; j < numbers.length; j++) {
+      if (place[j] < 0) place[j] = free.shift();
+      const b = blanks[place[j]], n = wholeNumber(numbers[j]);
       if (n < b.min || n > b.max) {
-        return { problem: `${name} takes a number from ${b.min} to ${b.max} where it has ${source.substr(b.at, b.size)}; ${found} is outside that` };
+        return { problem: `${name} takes a number from ${b.min} to ${b.max} where it has ${source.substr(b.at, b.size)}; ${numbers[j]} is outside that` };
       }
-      values[slots[i]] = String(n);
+      values[place[j]] = String(n);
     }
   }
+
+  // Text: from the back.
+  if (textSlots.length && quoted.length > textSlots.length) return tooMany(textSlots.length, 'text', quoted, 'pieces of text in quotes');
+  if (textSlots.length) {
+    const slots = textSlots.slice(textSlots.length - quoted.length);
+    for (let i = 0; i < quoted.length; i++) {
+      const made = textValue(name, quoted[i]);
+      if (made.problem) return made;
+      values[slots[i]] = made.value;
+    }
+  }
+
   const notes = blanks.map((b, i) => {
     const was = source.substr(b.at, b.size);
     if (values[i] === '' || values[i] === was) { values[i] = ''; return was + ' kept'; }
     return was + ' -> ' + values[i];
   });
-  return { values, note: 'blanks: ' + notes.join(', ') };
+  return { values, note: 'blanks: ' + notes.join(', ') + (unused ? '; ' + unused : '') };
+}
+
+// ---------- writing new code ----------
+// The same steps as writer.go and code.go in the project.
+
+// A divider ends the words that belong to the text on its left.
+const DIVIDERS = new Set(['then', 'and', ',', ';', '.']);
+
+// wantsNewCode reports whether a request is one for the writer: it has text
+// in quotes, a word outside the quotes is a word of the pieces, and no word
+// outside the quotes points to a stored function alone.
+function wantsNewCode(m, vote, request) {
+  const { quoted, rest } = quotedIn(request);
+  if (!vote || !quoted.length) return false;
+  let found = false;
+  for (const w of words(rest)) {
+    const ofPieces = vote.index.has(w);
+    if (m.index.has(w) && !ofPieces) return false;
+    found = found || ofPieces;
+  }
+  return found;
+}
+
+// newCode decides, for every text in quotes, which piece it gets. The words
+// around a text decide: those after the last divider in front of it, and
+// those behind it up to the next divider. A text whose own words say nothing
+// gets the piece of the text before it. names are the names of the pieces.
+function newCode(vote, names, request) {
+  const { texts, gaps } = textsIn(request);
+  const around = texts.map(() => []);
+  gaps.forEach((gap, i) => {
+    const ws = words(gap);
+    if (i === 0) around[0].push(...ws);
+    else if (i === texts.length) around[i - 1].push(...ws);
+    else {
+      let cut = -1;
+      ws.forEach((w, k) => { if (DIVIDERS.has(w)) cut = k; });
+      if (cut >= 0) around[i - 1].push(...ws.slice(0, cut));
+      around[i].push(...ws.slice(cut + 1));
+    }
+  });
+  let piece = (pick(vote, gaps.join(' ')) || { best: 0 }).best;
+  const pieces = [];
+  for (let i = 0; i < texts.length; i++) {
+    const own = pick(vote, around[i].join(' '));
+    if (own) piece = own.best;
+    const made = textValue(names[piece], texts[i]);
+    if (made.problem) return made;
+    pieces.push({ piece, value: made.value });
+  }
+  return { pieces };
+}
+
+// pieceLines returns the lines inside a piece's function, ready for main.
+function pieceLines(source) {
+  const lines = source.split('\n');
+  let first = 0;
+  while (first < lines.length && !lines[first].startsWith('func ')) first++;
+  if (first + 2 > lines.length - 1) return '';
+  return lines.slice(first + 1, lines.length - 1).join('\n') + '\n';
 }
 
 // fillIn returns a function's source with new values in its blanks.
@@ -1378,27 +1596,95 @@ function fillIn(source, blanks, values) {
   return source;
 }
 
+const sortImports = lines => [...lines].sort((a, b) => {
+  const pa = a.slice(a.indexOf('"')), pb = b.slice(b.indexOf('"'));
+  return pa < pb ? -1 : pa > pb ? 1 : 0;
+});
+
+// program writes a complete Go program. steps are example numbers, or
+// { e, values } with new text for the example's blanks. main does the steps
+// in order: for a function it has a call, and for a piece it has the piece's
+// own lines. After main come the functions it calls and the helpers anything
+// uses.
+function program(plan, steps) {
+  const first = [], needed = new Set(), imports = new Set(), source = new Map();
+  let body = '';
+  for (const s of steps) {
+    const { e, values } = typeof s === 'number' ? { e: s, values: null } : s;
+    const own = plan.ofExample[e];
+    const text = values ? fillIn(plan.units[own].text, plan.blanks[e], values) : plan.units[own].text;
+    if (plan.pieces[e]) body += pieceLines(text);
+    else {
+      body += `\t${plan.names[e]}()\n`;
+      if (!first.includes(own)) { first.push(own); source.set(own, text); }
+    }
+    for (const u of plan.needs[e]) {
+      if (u !== own || !plan.pieces[e]) needed.add(u);
+      plan.units[u].imports.forEach(line => imports.add(line));
+    }
+  }
+  const order = [...first, ...plan.units.map((_, i) => i).filter(i => needed.has(i) && !first.includes(i))];
+  const lines = sortImports(imports);
+  let out = 'package main\n\n';
+  if (lines.length === 1) out += `import ${lines[0]}\n\n`;
+  else if (lines.length > 1) out += `import (\n\t${lines.join('\n\t')}\n)\n\n`;
+  out += 'func main() {\n' + body + '}\n';
+  return out + order.map(u => '\n' + (source.get(u) ?? plan.units[u].text) + '\n').join('');
+}
+
+// writeProgram turns requests into one program, as "write" does. A request
+// goes to the chooser, which picks one function and fills its blanks, or to
+// the writer, which writes new code from the texts in quotes. It returns
+// { text, notes } or { problem }.
+function writeProgram(model, plan, requests) {
+  const steps = [], notes = [], values = new Map();
+  for (const request of requests) {
+    if (wantsNewCode(model.m, model.vote, request)) {
+      const made = newCode(model.vote, plan.pieceIds.map(e => plan.names[e]), request);
+      if (made.problem) return { problem: made.problem };
+      made.pieces.forEach(p => steps.push({ e: plan.pieceIds[p.piece], values: [p.value] }));
+      notes.push({ request, written: 'new code, one piece for each text: ' + made.pieces.map(p => `${plan.names[plan.pieceIds[p.piece]]} ${p.value}`).join(', ') });
+      continue;
+    }
+    const found = pick(model.m, quotedIn(request).rest); // quoted words are something to print, so they don't vote
+    if (!found) return { problem: `I don't know how to write "${request}" yet: none of its words appear in the labels.`, unknown: true };
+    const e = plan.funcIds[found.best], text = plan.units[plan.ofExample[e]].text;
+    const filled = fillBlanks(plan.names[e], text, plan.blanks[e], request);
+    if (filled.problem) return { problem: filled.problem };
+    const key = (filled.values || []).join('\n');
+    if (values.has(e) && values.get(e) !== key) {
+      return { problem: `one program can use ${plan.names[e]} with one set of values, but "${request}" asks for different ones` };
+    }
+    values.set(e, key);
+    steps.push({ e, values: filled.values });
+    notes.push({ request, found, blanks: filled.note });
+  }
+  return { text: program(plan, steps), notes, steps };
+}
+
 // ---------- the model, continued ----------
 
 // examples is one list of texts per answer. All points start at zero.
 // Without familyLines every different word gets its own row of points. With
 // them, even an empty list, the spellings of a word family share one row.
-function newModel(examples, familyLines) {
+// wordsOf says which words of a text vote: all of them, or, with labelWords,
+// all but the joining words and the text in quotes.
+function newModel(examples, familyLines, wordsOf = words) {
   const index = new Map(), data = [];
   let names = null;
   if (familyLines) {
-    const labelWords = [...new Set(examples.flat().flatMap(words))];
-    const family = buildFamilies(familyLines, labelWords);
-    names = [...new Set(labelWords.map(w => family.get(w)))];
+    const written = [...new Set(examples.flat().flatMap(wordsOf))];
+    const family = buildFamilies(familyLines, written);
+    names = [...new Set(written.map(w => family.get(w)))];
     const id = new Map(names.map((name, i) => [name, i]));
     for (const [spelling, name] of family) if (id.has(name)) index.set(spelling, id.get(name));
   }
   examples.forEach((texts, answer) => texts.forEach(text => {
-    const feats = words(text).map(w => index.get(w) ?? index.set(w, index.size).get(w));
+    const feats = wordsOf(text).map(w => index.get(w) ?? index.set(w, index.size).get(w));
     if (feats.length) data.push({ answer, feats });
   }));
   const size = names ? names.length : index.size;
-  return { index, names, size, answers: examples.length, points: new Float32Array(examples.length * size), data, order: data.map((_, i) => i), seed: 1, rounds: 0 };
+  return { index, names, size, joiningOut: wordsOf === labelWords, answers: examples.length, points: new Float32Array(examples.length * size), data, order: data.map((_, i) => i), seed: 1, rounds: 0 };
 }
 
 const pointsOf = (m, answer, word) => m.points[answer * m.size + word];
@@ -1447,7 +1733,7 @@ function ask(m, text) {
   const all = words(text);
   const known = all.filter(w => m.index.has(w));
   const feats = known.map(w => m.index.get(w));
-  const unknown = [...new Set(all.filter(w => !m.index.has(w)))];
+  const unknown = [...new Set(all.filter(w => !m.index.has(w) && !(m.joiningOut && JOINING.has(w))))];
   if (!feats.length) return { known, unknown, feats, share: null, best: -1 };
   const share = shares(m, feats);
   return { known, unknown, feats, share, best: share.indexOf(Math.max(...share)) };
@@ -1456,19 +1742,99 @@ function ask(m, text) {
 const LABELS = [...new Set(SENTENCES.map(s => s[0]))].sort();
 const labeler = practice(newModel(LABELS.map(l => SENTENCES.filter(s => s[0] === l).map(s => s[1]))), ROUNDS);
 const FAMILY_LINES = parseFamilies(FAMILIES_FILE).lines;
-const coder = practice(newModel(CODE.map(c => c.labels), FAMILY_LINES), ROUNDS);
 
-// Asks the code model for a function and fills that function's blanks from
-// the request, the way "run" does in the project. Text in quotes is left out
-// of the vote.
+// The plan for writing programs: every example, the helpers, and where the
+// blanks are. PIECES are the examples that the writer copies into main.
+const PLAN = JSON.parse($('data-plan').textContent);
+PLAN.needs = PLAN.needs.map(list => new Set(list));
+PLAN.units.forEach(u => { u.imports = new Set(u.imports); });
+const PIECES = PLAN.pieceList;
+
+// Two small models, as in the project: one chooses among the 12 functions,
+// the other chooses among the pieces when new code is written.
+const coder = practice(newModel(CODE.map(c => c.labels), FAMILY_LINES, labelWords), ROUNDS);
+const pieceVote = practice(newModel(PIECES.map(c => c.labels), FAMILY_LINES, labelWords), ROUNDS);
+
+// The page's ask() in the shape the project's code expects.
+function pick(m, text) {
+  const r = ask(m, text);
+  return r.best < 0 ? null : { best: r.best, p: r.share };
+}
+
+// Writes the program for one request, the way "run" does in the project. The
+// chooser picks a function and its blanks are filled, or the writer writes
+// new code from the texts in quotes.
 function writeCode(text) {
   const r = ask(coder, quotedIn(text).rest);
-  if (r.best < 0) return { r };
-  const c = CODE[r.best];
-  const filled = fillBlanks(c.name, c.program, c.blanks, text);
-  if (filled.problem) return { r, problem: filled.problem };
-  const changed = !!filled.values && filled.values.some(v => v !== '');
-  return { r, changed, note: filled.note.replace('blanks: ', '').replace(/->/g, '\u2192'), program: changed ? fillIn(c.program, c.blanks, filled.values) : c.program };
+  const isNew = wantsNewCode(coder, pieceVote, text);
+  const made = writeProgram({ m: coder, vote: pieceVote }, PLAN, [text]);
+  if (made.unknown) return { r, unknown: true };
+  if (made.problem) return { r, isNew, problem: made.problem };
+  if (isNew) return { r, isNew, program: made.text, written: made.steps.map(step => ({ name: PLAN.names[step.e], text: step.values[0] })) };
+  const [first, second] = made.notes[0].blanks.split('; ');
+  const values = first.startsWith('blanks: ') ? first.slice(8).replace(/->/g, '\u2192') : '';
+  return { r, program: made.text, values, changed: values.includes('\u2192'), unused: !!(values ? second : first) };
+}
+
+// Draws what the code model makes of a request: the function it picks or the
+// new code it writes, what went into the blanks, and the program. options:
+// meters shows the three closest functions, and brief keeps the notes short
+// for the chapters that come before blanks and new code are explained.
+function showProgram(out, text, options = {}) {
+  if (!text.trim()) return out.replaceChildren(el('p', 'text-soft', 'Type a request above.'));
+  const w = writeCode(text);
+  if (w.unknown) {
+    return out.replaceChildren(el('p', '', "I don't know how to write that yet. None of these words appear in any label. On your own computer, you would add a function for it, or a label that uses those words."));
+  }
+  const kids = [];
+  if (w.isNew) {
+    kids.push(el('p', 'text-lg', 'The request has text in quotes, so new code is written.'));
+  } else {
+    const line = el('p', 'text-lg', 'The model picks: ');
+    line.append(el('strong', 'font-mono', CODE[w.r.best].name));
+    kids.push(line);
+    if (options.meters) {
+      const ranked = w.r.share.map((share, i) => ({ name: CODE[i].name, share, i })).sort((a, b) => b.share - a.share).slice(0, 3);
+      kids.push(meters(ranked.map(x => ({ name: x.name, share: x.share, win: x.i === w.r.best, code: true }))),
+        el('p', 'mt-1 text-sm text-soft', 'The three closest of the 12 functions.'));
+      const note = unknownNote(w.r);
+      if (note) kids.push(note);
+    }
+  }
+  if (w.problem) {
+    kids.push(el('p', 'mt-3 font-bold', 'The program stops here, and says why'), el('p', 'sample sample-weak', w.problem + '.'));
+    if (options.brief) kids.push(el('p', 'text-sm text-soft', 'Chapters 9 and 10 explain how numbers and quoted text from a request get into a program.'));
+    return out.replaceChildren(...kids);
+  }
+  if (w.written) {
+    const list = el('ol', 'mt-2 space-y-1 pl-6');
+    list.style.listStyle = 'decimal';
+    for (const piece of w.written) {
+      const li = el('li', '');
+      li.append(el('span', 'font-mono', piece.name), ' with ', el('span', 'font-mono', piece.text));
+      list.append(li);
+    }
+    kids.push(el('p', 'mt-2', 'One piece for each text, in your order:'), list);
+    if (options.brief) kids.push(el('p', 'mt-2 text-sm text-soft', 'Chapter 10 explains how new code is written.'));
+  } else if (options.brief) {
+    if (w.changed) kids.push(el('p', 'mt-2 text-sm text-soft', `A value from your request went into the program: ${w.values}. Chapter 9 explains how.`));
+  } else {
+    const blanks = el('p', 'mt-2');
+    if (!w.values) blanks.textContent = 'This function has no blanks, so numbers in the request are left alone.';
+    else {
+      blanks.append(el('strong', '', 'Blanks: '), w.values);
+      if (!w.changed) blanks.append('. Nothing in the request was written in digits or in double quotes, so the function keeps its own values.');
+    }
+    kids.push(blanks);
+    if (w.unused) kids.push(el('p', 'mt-2', 'The text in quotes was not used, because this function has no blank for text.'));
+  }
+  const pre = el('pre', 'cmd max-h-96', w.program);
+  pre.style.tabSize = 4;
+  pre.tabIndex = 0;
+  pre.setAttribute('aria-label', 'The program');
+  const copy = button('Copy', 'btn mt-2', () => copyText(w.program, copy));
+  kids.push(el('p', 'mt-4 font-bold', w.written ? 'The program it wrote' : 'The program it hands back'), pre, copy);
+  out.replaceChildren(...kids);
 }
 
 // ---------- shared pieces of the demos ----------
@@ -1694,32 +2060,7 @@ let request = 'ask for a name and say hello';
 function drawCode() {
   const input = $('ask-code');
   if (input.value !== request) input.value = request;
-  const out = $('code-result');
-  if (!request.trim()) return out.replaceChildren(el('p', 'text-soft', 'Type a request above.'));
-  const written = writeCode(request), r = written.r;
-  if (r.best < 0) {
-    return out.replaceChildren(el('p', '', "I don't know how to write that yet. None of these words appear in any label. On your own computer, you would add a function for it, or a label that uses those words."));
-  }
-  const ranked = r.share.map((share, i) => ({ name: CODE[i].name, share, i })).sort((a, b) => b.share - a.share).slice(0, 3);
-  const line = el('p', 'text-lg', 'The model picks: ');
-  line.append(el('strong', 'font-mono', CODE[r.best].name));
-  out.replaceChildren(line,
-    meters(ranked.map(x => ({ name: x.name, share: x.share, win: x.i === r.best, code: true }))),
-    el('p', 'mt-1 text-sm text-soft', 'The three closest of the 12 functions.'));
-  const note = unknownNote(r);
-  if (note) out.append(note);
-  if (written.problem) {
-    return out.append(el('p', 'mt-4 font-bold', 'It stops here, and says why'), el('p', 'sample sample-weak', written.problem + '.'),
-      el('p', 'text-sm text-soft', 'Chapter 9 explains how numbers and quoted text from a request get into a program.'));
-  }
-  const program = written.program;
-  const pre = el('pre', 'cmd max-h-96', program);
-  pre.style.tabSize = 4;
-  pre.tabIndex = 0;
-  pre.setAttribute('aria-label', 'The program');
-  const copy = button('Copy', 'btn mt-2', () => copyText(program, copy));
-  if (written.changed) out.append(el('p', 'mt-2 text-sm text-soft', `A value from your request went into the program: ${written.note}. Chapter 9 explains how.`));
-  out.append(el('p', 'mt-4 font-bold', 'The program it hands back'), pre, copy);
+  showProgram($('code-result'), request, { meters: true, brief: true });
 }
 
 $('ask-code').oninput = e => { request = e.target.value; drawCode(); };
@@ -1902,35 +2243,70 @@ let blankRequest = 'count to 20';
 function drawBlank() {
   const input = $('ask-blank');
   if (input.value !== blankRequest) input.value = blankRequest;
-  const out = $('blank-result');
-  if (!blankRequest.trim()) return out.replaceChildren(el('p', 'text-soft', 'Type a request above.'));
-  const written = writeCode(blankRequest);
-  if (written.r.best < 0) return out.replaceChildren(el('p', '', "I don't know how to write that yet. None of these words appear in any label."));
-  const c = CODE[written.r.best];
-  const line = el('p', 'text-lg', 'The model picks: ');
-  line.append(el('strong', 'font-mono', c.name));
-  if (written.problem) {
-    return out.replaceChildren(line, el('p', 'mt-3 font-bold', 'The program stops here, and says why'), el('p', 'sample sample-weak', written.problem + '.'));
-  }
-  const pre = el('pre', 'cmd max-h-96', written.program);
-  pre.style.tabSize = 4;
-  pre.tabIndex = 0;
-  pre.setAttribute('aria-label', 'The program');
-  const copy = button('Copy', 'btn mt-2', () => copyText(written.program, copy));
-  const blanks = el('p', 'mt-2');
-  if (!c.blanks.length) blanks.textContent = 'This function has no blanks, so numbers and quoted text in the request are left alone.';
-  else {
-    blanks.append(el('strong', '', 'Blanks: '), written.note);
-    if (!written.changed) blanks.append('. Nothing in the request was written in digits or in double quotes, so the function keeps its own values.');
-  }
-  out.replaceChildren(line, blanks, el('p', 'mt-4 font-bold', 'The program it hands back'), pre, copy);
+  showProgram($('blank-result'), blankRequest);
 }
 
 $('ask-blank').oninput = e => { blankRequest = e.target.value; drawBlank(); };
-chips($('blank-chips'), ['count to 20', 'count from 5 to 20', 'draw a triangle 8 rows tall', 'say "Good morning, class!"', 'count from 1 to 10 by 2', 'triangle with 500 rows', 'count to twenty'], t => { blankRequest = t; drawBlank(); });
+chips($('blank-chips'), ['count to 20', 'count from 5 to 20', 'draw a triangle 8 rows tall', 'show a greeting "Good morning"', 'count from 1 to 10 by 2', 'triangle with 500 rows', 'count to twenty'], t => { blankRequest = t; drawBlank(); });
 $('blank-function').textContent = CODE.find(c => c.name === 'countUp').source;
 
-// ---------- chapter 12: what is in the repo ----------
+// ---------- chapter 10: joining words, word order, new code ----------
+
+let voteRequest = 'a calculator that adds';
+
+function drawVote() {
+  const input = $('ask-vote');
+  if (input.value !== voteRequest) input.value = voteRequest;
+  const out = $('words-result');
+  const rest = quotedIn(voteRequest).rest, ws = words(rest);
+  if (!ws.length) return out.replaceChildren(el('p', 'text-soft', 'Type a request above.'));
+  const list = el('ul', 'space-y-1');
+  list.style.listStyle = 'none';
+  list.style.paddingLeft = '0';
+  for (const w of ws.slice(0, 14)) {
+    const li = el('li', '');
+    li.append(el('strong', 'font-mono', w));
+    if (JOINING.has(w)) li.append(' is a joining word. It does not vote.');
+    else if (!coder.index.has(w)) li.append(' is not a word the model knows. It counts as 0.');
+    else {
+      const name = coder.names[coder.index.get(w)];
+      li.append(name === w ? ' votes.' : ' votes, as a spelling of ', name === w ? '' : el('span', 'font-mono', name), name === w ? '' : '.');
+    }
+    list.append(li);
+  }
+  const r = ask(coder, rest);
+  const verdict = el('p', 'mt-3 text-lg', r.best < 0 ? 'No word here has a vote, so the model says it does not know.' : 'The model picks: ');
+  if (r.best >= 0) verdict.append(el('strong', 'font-mono', CODE[r.best].name));
+  out.replaceChildren(list, verdict);
+}
+
+$('ask-vote').oninput = e => { voteRequest = e.target.value; drawVote(); };
+chips($('vote-chips'), ['a calculator that adds', 'please make me a program that adds two numbers', 'is it an even number', 'what is the time'], t => { voteRequest = t; drawVote(); });
+
+let orderRequest = 'count to 20 from 5';
+
+function drawOrder() {
+  const input = $('ask-order');
+  if (input.value !== orderRequest) input.value = orderRequest;
+  showProgram($('order-result'), orderRequest);
+}
+
+$('ask-order').oninput = e => { orderRequest = e.target.value; drawOrder(); };
+chips($('order-chips'), ['count to 20 from 5', 'count from 5', 'count from 5 to 20', 'count 3 up to 9', 'count to 20'], t => { orderRequest = t; drawOrder(); });
+
+let newRequest = 'say "Welcome to the quiz" then ask "What is your name?" then say "Nice to meet you," with the answer';
+
+function drawNew() {
+  const input = $('ask-new');
+  if (input.value !== newRequest) input.value = newRequest;
+  showProgram($('new-result'), newRequest);
+}
+
+$('ask-new').oninput = e => { newRequest = e.target.value; drawNew(); };
+chips($('new-chips'), [newRequest, 'print "Roses are red" and "Violets are blue"', 'ask "Name?" and say "Hi," with the answer', 'ask "One?", "Two?" and "Three?"', 'reverse "hello"'], t => { newRequest = t; drawNew(); });
+$('piece-function').textContent = PIECES.find(c => c.name === 'askText').source;
+
+// ---------- chapter 13: what is in the repo ----------
 
 const REPO = [
   ['Start here', [
@@ -1954,14 +2330,15 @@ const REPO = [
   ['The code writer, in code-training/', [
     ['code-training/README.md', 'How to set up and use the code writer.'],
     ['code-training/TUTORIAL.md', 'How full-size models learn to write code, with sources.'],
-    ['code-training/snippets.html', 'A page for editing functions, labels, blanks and word families, with a labeling guide.'],
-    ['code-training/examples/functions.go', 'The training data: 12 sample functions with labels, blanks, tests and shared helpers.'],
+    ['code-training/snippets.html', 'A page for editing functions, pieces, labels, blanks and word families, with a labeling guide.'],
+    ['code-training/examples/functions.go', 'The training data: 12 sample functions and 3 pieces, with labels, blanks, tests and shared helpers.'],
     ['code-training/examples/families.txt', 'Words that mean the same, one family per line.'],
-    ['code-training/requests.txt', 'Sixty-four requests the model is not trained on, for scoring it.'],
+    ['code-training/requests.txt', 'Ninety-six requests the model is not trained on, for scoring it.'],
     ['code-training/main.go', 'The commands: train, write, run, chat, score, words.'],
     ['code-training/matcher.go', 'Words vote: picks the function for a request.'],
     ['code-training/families.go', 'Word forms and word families: which spellings count as one word.'],
     ['code-training/blanks.go', 'Puts a number or quoted text from the request into a function.'],
+    ['code-training/writer.go', 'Writes new code: one piece for every text in quotes.'],
     ['code-training/code.go', 'Reads the functions and writes the programs.'],
     ['code-training/check.go', 'Compiles and runs every program during training.'],
     ['code-training/gguf.go', 'Saves the model as a GGUF file and reads it back.'],
@@ -2209,7 +2586,7 @@ $('welcome-again').onclick = () => {
 };
 
 // The GitHub button opens the repo when its address is set, and the list of
-// files in chapter 12 when it is not.
+// files in chapter 13 when it is not.
 document.querySelectorAll('[data-github]').forEach(link => {
   if (REPO_URL) {
     link.href = REPO_URL;
@@ -2220,7 +2597,7 @@ document.querySelectorAll('[data-github]').forEach(link => {
   }
 });
 
-// ---------- chapter 13: the quiz ----------
+// ---------- chapter 14: the quiz ----------
 
 // The first option of each question is the right one. They are shuffled on screen.
 // ch is the chapter that covers the question.
@@ -2234,13 +2611,17 @@ const QUIZ = [
   { ch: 6, q: 'What are the "input:" and "output:" lines above a function for?', options: ['Training types the input into the program and checks that it prints the output', 'They are shown to the user as instructions each time the finished program starts', 'They tell the computer how much memory the program is allowed to use', 'They are notes for people, and the trainer skips over them'], why: 'They are a test. Training runs every program with its input lines and stops if the output lines do not appear.' },
   { ch: 7, q: 'Which is the best label for a function that counts the words in a sentence?', options: ['count how many words the user types', 'countWords function using strings.Fields', 'ask for a number and print the result', 'do the thing'], why: 'A good label is a request in everyday words, and it contains the telling words: "count" and "words".' },
   { ch: 8, q: 'A request on your test list picks the wrong function. What is the best fix?', options: ['Add a label that says the same thing in different words, then train again', 'Copy the test request into the labels word for word, then train again', 'Delete the request from the test list so that the score goes back up', 'Train again a few more times without changing any of the examples'], why: 'New wording teaches the model new words. Copying the test request only hides the problem, like handing out the answers before a class test.' },
-  { ch: 10, q: 'What does it mean to run a model locally?', options: ['It runs on your own computer, so your text stays with you and no one charges per request', 'It runs on a company\u2019s computers near you, and you pay for each hour that you use it', 'It runs only on a computer that has a costly graphics card built for AI work', 'It runs only while the computer is cut off from the internet and from other machines'], why: 'Locally means on your own machine. These models are small enough for an ordinary laptop.' },
-  { ch: 11, q: 'How do full-size models mainly learn to write code?', options: ['By reading huge amounts of code and learning to predict what comes next', 'Programmers write down a rule for every situation the model might meet', 'They memorize about a dozen functions and hand them back unchanged', 'They search the internet for a finished answer each time you ask'], why: 'They are given examples and a score, never the rules. Predicting the next token on enormous amounts of code is where most of the learning happens. Request and answer pairs and tests come after.' },
+  { ch: 11, q: 'What does it mean to run a model locally?', options: ['It runs on your own computer, so your text stays with you and no one charges per request', 'It runs on a company\u2019s computers near you, and you pay for each hour that you use it', 'It runs only on a computer that has a costly graphics card built for AI work', 'It runs only while the computer is cut off from the internet and from other machines'], why: 'Locally means on your own machine. These models are small enough for an ordinary laptop.' },
+  { ch: 12, q: 'How do full-size models mainly learn to write code?', options: ['By reading huge amounts of code and learning to predict what comes next', 'Programmers write down a rule for every situation the model might meet', 'They memorize about a dozen functions and hand them back unchanged', 'They search the internet for a finished answer each time you ask'], why: 'They are given examples and a score, never the rules. Predicting the next token on enormous amounts of code is where most of the learning happens. Request and answer pairs and tests come after.' },
   { ch: 6, q: 'What can the tiny code writer in this project not do?', options: ['Write a function that nobody gave it', 'Pick the function that best matches a request', 'Add the helper code a function needs', 'Say when it knows none of the words'], why: 'It picks from the functions it was given. A request can change a blank in one, such as a number, and nothing more. That is also why its programs have all passed their tests.' },
   { ch: 9, q: 'A label contains the word "count". With word families, which other words does the model now know?', options: ['counts, counted and counting', 'tally, total and add up', 'counter, account and discount', 'number, digit and figure'], why: 'The trainer adds the regular forms of a word: the same word with -s, -ed and -ing. Other words that mean the same have to be listed in the families file.' },
   { ch: 9, q: 'Why does the families file have a line with only the word "evening" on it?', options: ['So the spelling rules cannot treat it as a form of "even"', 'So the model answers every request that is about evenings', 'So that "evening" gets twice the points of other words', 'So the trainer knows where the list of families ends'], why: 'even + ing spells "evening", but it has nothing to do with even numbers. A word on a line of its own is kept apart from every other family.' },
   { ch: 9, q: 'You ask for "count to 20". How does the 20 get into the program?', options: ['Plain program code copies it into a blank of the function', 'The model writes new code for it, one small token at a time', 'Ollama looks it up in the list of words inside the model file', 'It does not. The program is always the one that counts to ten'], why: 'The model only chooses the function. After that, ordinary code copies the digits from the request into the place marked by a "blank:" line.' },
-  { ch: 11, q: 'What is the main difference between your code model and a big model such as Claude or Gemini?', options: ['Yours chooses a finished answer. A big one writes it piece by piece', 'Yours learns from examples. A big one has all its rules typed in by hand', 'Yours predicts the next token. A big one can only match whole words', 'Yours needs the internet to answer. A big one runs on any laptop'], why: 'Your model is a chooser: it picks one of 12 tested functions. A big model is a writer: it builds its answer one token at a time, which lets it write new code and also lets it be wrong.' },
+  { ch: 10, q: 'Before the fix, why did "a calculator that adds" pick the hello function?', options: ['The joining word "a" had a vote, and it voted against adding', 'The word "calculator" was in the labels of the hello function', 'The model reads a request backwards, from the last word to the first', 'The hello function is first in the file and wins when the vote is close'], why: '"a" is in the labels of most functions and in none of the labels for adding, so the model learned it as a sign against adding. Joining words no longer vote.' },
+  { ch: 10, q: 'In "count to 20 from 5", how does the program know that 5 is the start?', options: ['The labels show that the start comes after the word "from"', 'The smaller number is always the start and the bigger one the end', 'It tries both ways and keeps the program that prints more lines', 'It cannot know, so it asks you which of the numbers you meant'], why: 'One label says "count from 1 to 10". The trainer learns which word stands in front of each number, and puts your numbers where the same words point.' },
+  { ch: 10, q: 'What is a piece?', options: ['A tiny example whose lines go into main once for every text in quotes', 'A part of the model file that Ollama loads when it needs more words', 'A stored function that is handed back unchanged when a label matches', 'A word that was cut into smaller parts so that the model can read it'], why: 'A piece has one blank for text and the line "piece: yes". New code is made by writing one piece into main for each text in your request.' },
+  { ch: 10, q: 'You ask: say "Hi" then ask "Your name?". What makes the second text a question?', options: ['The word "ask" stands right in front of that text', 'The text ends with a question mark, and that always decides', 'The second text in a request is always treated as a question', 'Ollama compares the text with a list of well-known questions'], why: 'The words around each text choose its piece. This is one of the two places where the order of your words matters.' },
+  { ch: 12, q: 'What is the main difference between your code model and a big model such as Claude or Gemini?', options: ['Yours chooses a finished answer. A big one writes it piece by piece', 'Yours learns from examples. A big one has all its rules typed in by hand', 'Yours predicts the next token. A big one can only match whole words', 'Yours needs the internet to answer. A big one runs on any laptop'], why: 'Your model is a chooser: it picks one of 12 tested functions. A big model is a writer: it builds its answer one token at a time, which lets it write new code and also lets it be wrong.' },
 ];
 const NEEDED = Math.ceil(PASS_SHARE * QUIZ.length);
 let quiz = null;
@@ -2350,7 +2731,7 @@ function drawQuizResult() {
   title.focus({ preventScroll: true });
 }
 
-// ---------- chapter 14: the certificate ----------
+// ---------- chapter 15: the certificate ----------
 
 const TUTORIAL_NAME = 'Teach a tiny model and run it on your own computer';
 
@@ -2520,6 +2901,9 @@ drawLab();
 drawFamily();
 drawFamilyTests();
 drawBlank();
+drawVote();
+drawOrder();
+drawNew();
 drawQuiz(false);
 $('repo-here').append(repoMap());
 

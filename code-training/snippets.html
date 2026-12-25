@@ -75,7 +75,7 @@
   <div class="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-2">
     <section class="min-w-0">
       <h2 class="text-lg font-semibold">Try a request</h2>
-      <p class="mt-1 text-sm text-slate-600">Trains on the examples in this page, the same way <span class="code">train</span> does, and shows the program you would get. A number in digits or text in double quotes goes into the function's blanks: try <span class="code">count from 5 to 20</span>. Add a step to put a second function in the same program.</p>
+      <p class="mt-1 text-sm text-slate-600">Trains on the examples in this page, the same way <span class="code">train</span> does, and shows the program you would get. A number in digits goes into the function's blanks: try <span class="code">count to 20 from 5</span>. Text in double quotes is written as new code: try <span class="code">ask "Your name?" and say "Hello," with the answer</span>. Add a step to put a second function in the same program.</p>
       <form id="tryForm" class="mt-3">
         <div id="steps" class="space-y-2"></div>
         <div class="mt-2 flex gap-2">
@@ -148,6 +148,21 @@ evening</pre>
 // blank: "Hello, world!"</pre>
     <p class="mt-2 leading-7 text-slate-700">A number blank takes 0 to 1000 unless you set <span class="code">min</span> and <span class="code">max</span>. Text can be 60 characters long. Training runs the function with every number at its smallest and at its largest, and with awkward text, before it accepts the blank. Leave a value alone when a number in the request could mean two things: in "show the 5 times table up to 12", is 5 the table or the last row? That is why <span class="code">printTimesTable</span> has no blank and asks for its number when it runs.</p>
 
+    <h3 class="mt-8 font-semibold">Joining words do not vote</h3>
+    <p class="mt-1 leading-7 text-slate-700">Small words such as a, the, to, for, and, is and it are left out of the vote. They are in the labels of most functions, so they say little about which one is wanted, and they used to outvote the word that mattered: "a calculator that adds" picked the hello function because of the "a". A label needs at least one word that is not a joining word.</p>
+
+    <h3 class="mt-8 font-semibold">Let the labels show which word comes before a number</h3>
+    <p class="mt-1 leading-7 text-slate-700">Word order decides where a number goes. Write the function's own numbers into a label, as in <span class="code">count from 1 to 10</span>. The trainer then knows that the first blank follows "from" and the second follows "to". A request can give them in any order: "count to 20 from 5" counts from 5 to 20, and "count from 5" changes only the start.</p>
+
+    <h3 class="mt-8 font-semibold">Pieces: let it write new code</h3>
+    <p class="mt-1 leading-7 text-slate-700">A piece is a tiny function with one blank for text and the line <span class="code">piece: yes</span>. It is never handed back as a function. Its lines are written straight into main, once for every text in double quotes in a request, in the order of the request. The sample has three: print a text, ask a question, and print a text with the last answer.</p>
+    <pre class="code mt-2 overflow-x-auto border-l-2 border-teal-600 bg-white px-3 py-2 text-[13px] leading-6 text-teal-800">// piece: yes
+// label: ask "What is your name?"
+// label: ask the user "What is your name?"
+// blank: "What is your name?"</pre>
+    <p class="mt-2 leading-7 text-slate-700">Put a sample text in quotes in each label, where a request will carry its own. The words outside the quotes are what the piece learns from, so give each piece words the other pieces do not have. The words around each text in a request then decide its piece: in <span class="code">ask "Name?" and say "Hi," with the answer</span>, "ask" belongs to the first text and "say ... with the answer" to the second.</p>
+    <p class="mt-2 leading-7 text-slate-700">A piece must be able to run twice in a row in the same main, so set a variable that a helper declares (<span class="code">answer = ...</span>) instead of making a new one (<span class="code">answer := ...</span>). Training runs all pieces together, twice each, to make sure.</p>
+
     <h3 class="mt-8 font-semibold">Test with requests you did not train on</h3>
     <p class="mt-1 leading-7 text-slate-700">Keep a list of requests in <span class="code">requests.txt</span> that are not labels, and look at the score after every change. When a request fails, add a label that says it differently. Copying the test request into the labels makes the score look better without making the model better.</p>
 
@@ -155,7 +170,7 @@ evening</pre>
     <p class="mt-1 leading-7 text-slate-700">Labels and code are stored inside the model file as plain text. Anyone who has the file can read them.</p>
 
     <h3 class="mt-8 font-semibold">What labels cannot fix</h3>
-    <p class="mt-1 leading-7 text-slate-700">The model always answers with one of your functions. It ignores word order and any word it has not seen. A blank lets a request change one number or one piece of text and nothing else: "count to 20" works, "count to 20 in steps of 2" does not. Inside Ollama and llama.cpp the answer is one stored program, so blanks are not filled there. <span class="code">run.sh</span> and this page fill them after the model has chosen. For how full-size models get past these limits, read <span class="code">TUTORIAL.md</span> in this folder.</p>
+    <p class="mt-1 leading-7 text-slate-700">The choice between your functions still comes from single words: the vote does not look at the order of the words, and it ignores any word it has not seen. A blank lets a request change a number or a text and nothing else: "count to 20" works, "count to 20 in steps of 2" does not. New code is made of your pieces only, one line per text. Inside Ollama and llama.cpp the answer is one stored program, so blanks are not filled and no new code is written there. <span class="code">run.sh</span> and this page do both. For how full-size models get past these limits, read <span class="code">TUTORIAL.md</span> in this folder.</p>
   </article>
 </main>
 
@@ -202,15 +217,16 @@ function probabilities(m, feats) {
 // newMatcher builds an untrained matcher. labelSets is one list of labels
 // per function and familyLines the lines of the families file. The matcher
 // has one row of points per word family and knows every spelling in it.
+// Joining words and text in quotes are left out.
 function newMatcher(labelSets, familyLines = []) {
-  const labelWords = [...new Set(labelSets.flat().flatMap(words))];
-  const family = buildFamilies(familyLines, labelWords);
-  const vocab = [...new Set(labelWords.map(w => family.get(w)))];
+  const written = [...new Set(labelSets.flat().flatMap(labelWords))];
+  const family = buildFamilies(familyLines, written);
+  const vocab = [...new Set(written.map(w => family.get(w)))];
   const id = new Map(vocab.map((name, i) => [name, i]));
   const index = new Map();
   for (const [spelling, name] of family) if (id.has(name)) index.set(spelling, id.get(name));
   const data = [];
-  labelSets.forEach((labels, c) => labels.forEach(label => data.push({ c, feats: words(label).map(w => index.get(w)) })));
+  labelSets.forEach((labels, c) => labels.forEach(label => data.push({ c, feats: labelWords(label).map(w => index.get(w)) })));
   return { vocab, index, data, classes: labelSets.length, weights: new Float32Array(labelSets.length * vocab.length) };
 }
 
@@ -253,12 +269,23 @@ function pick(m, request) {
 
 // ---------- word families (families.go) ----------
 
-// Joining words get no forms: "the" must not grow into "thing".
-const JOINING = new Set(`the and for you your are was were with that this
-  from have has had not but all any can its their them they then than what
-  when where which who why how into out off over under until each every
-  some more most will would could should there here also just only one two
-  three four five six seven eight nine ten`.split(/\s+/));
+// Joining words never vote. They stand in the labels of most functions, so
+// their votes say little, and now and then they outvote the word that
+// matters, as the "a" did in "a calculator that adds".
+const JOINING = new Set('a an the of to and for in on it is me my i that this with at by from as be are then'.split(' '));
+
+// Other small words vote like any word but get no forms.
+const PLAIN = new Set(`you your was were have has had not but all any can
+  its their them they than what when where which who why how into out off
+  over under until each every some more most will would could should there
+  here also just only one two three four five six seven eight nine ten`.split(/\s+/));
+
+// The words of a text that take part in a vote.
+const voteWords = text => words(text).filter(w => !JOINING.has(w));
+
+// The words of a label that vote. Text in quotes only shows where a request
+// will carry its own text, so it is left out.
+const labelWords = label => voteWords(quotedIn(label).rest);
 
 // The u of "qu" is not a vowel: quit doubles its t like any short word.
 const isVowel = (w, i) => 'aeiou'.includes(w[i]) && !(w[i] === 'u' && i > 0 && w[i - 1] === 'q');
@@ -276,7 +303,7 @@ function doublesLast(w) {
 // forms returns the regular -s, -ed and -ing spellings of a word.
 function forms(w) {
   const n = w.length;
-  if (n < 3 || JOINING.has(w) || !/^[a-z]+$/.test(w)) return [];
+  if (n < 3 || JOINING.has(w) || PLAIN.has(w) || !/^[a-z]+$/.test(w)) return [];
   if (w.endsWith('ing')) return [w + 's'];
   if ((w.endsWith('ed') && !w.endsWith('eed')) || (w.endsWith('s') && !w.endsWith('ss'))) return [];
   const last = w[n - 1], cut = w.slice(0, -1);
@@ -389,79 +416,186 @@ function locateBlanks(ex) {
     }
     if (!at.length) problems.push(`blank ${b.literal} is not in the function's code. A blank must be a value the code uses.`);
     else if (at.length > 1) problems.push(`blank ${b.literal} is in the code ${at.length} times. Put it in a variable so it is written once.`);
-    else blanks.push({ text: b.text, at: at[0], size: b.literal.length, min: b.min, max: b.max });
+    else blanks.push({ text: b.text, at: at[0], size: b.literal.length, min: b.min, max: b.max, cues: [] });
   }
+  // The words that stand right before each number in the labels: in "count
+  // from 1 to 10" that is "from" for the 1 and "to" for the 10. This is how
+  // word order tells the numbers of a request apart. A word that stands
+  // before two different blanks is no help and is dropped.
+  const owner = new Map();
+  for (const label of usableLabels(ex.labels)) {
+    const ws = words(label);
+    for (let i = 1; i < ws.length; i++) {
+      const n = wholeNumber(ws[i]);
+      if (n === null || wholeNumber(ws[i - 1]) !== null) continue;
+      blanks.forEach((b, k) => {
+        if (b.text || code.substr(b.at, b.size) !== String(n)) return;
+        owner.set(ws[i - 1], owner.has(ws[i - 1]) && owner.get(ws[i - 1]) !== k ? -1 : k);
+      });
+    }
+  }
+  for (const [word, k] of owner) if (k >= 0) blanks[k].cues.push(word);
+  blanks.forEach(b => b.cues.sort());
   return { blanks, problems };
 }
 
-const numbersIn = request => words(request).filter(w => wholeNumber(w) !== null);
-
-// quotedIn returns the pieces of text a request puts in double quotes,
-// straight or curly, and the request without them. Words inside quotes are
-// something to print, not something to do, so they stay out of the vote.
-function quotedIn(request) {
-  const quoted = [];
-  let rest = '', open = false, start = 0, end = 0;
+// textsIn splits a request at its texts in double quotes, straight or curly.
+// gaps has one more entry than texts: the words before the first text,
+// between each two, and after the last.
+function textsIn(request) {
+  const texts = [], gaps = [];
+  let open = false, start = 0, last = 0, gap = '';
   for (let i = 0; i < request.length; i++) {
     const ch = request[i];
     if (ch !== '"' && ch !== '\u201c' && ch !== '\u201d') continue;
     if (open) {
       const text = request.slice(start, i).trim();
-      if (text) quoted.push(text);
-      end = i + 1;
+      if (text) { texts.push(text); gaps.push(gap); gap = ''; }
+      last = i + 1;
     } else {
-      rest += request.slice(end, i) + ' ';
+      gap += request.slice(last, i) + ' ';
       start = i + 1;
+      last = i;
     }
     open = !open;
   }
-  return { quoted, rest: rest + (open ? request.slice(start - 1) : request.slice(end)) };
+  gaps.push(gap + request.slice(last)); // a quote mark that never closes is left as it is
+  return { texts, gaps };
+}
+
+// quotedIn returns the texts a request puts in double quotes, and the
+// request without them.
+function quotedIn(request) {
+  const { texts, gaps } = textsIn(request);
+  return { quoted: texts, rest: gaps.join(' ') };
 }
 
 const quoteText = text => '"' + text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 
+// textValue checks a text from a request and writes it as Go source.
+function textValue(name, text) {
+  const n = [...text].length;
+  if (n > TEXT_MAX) return { problem: `the text for ${name} can be ${TEXT_MAX} characters at most; this one has ${n}` };
+  if (!PRINTABLE.test(text)) return { problem: `the text for ${name} can have letters, numbers, spaces and punctuation only` };
+  return { value: quoteText(text) };
+}
+
 // fillBlanks works out what goes into a function's blanks for one request.
 // It returns { values, note }: the new text for each blank, or '' where the
-// blank keeps its own value. Values go in from the back: the last number in
-// the request fills the last number blank. More values than blanks is
-// refused with { problem }.
+// blank keeps its own value. A number that follows one of a blank's cue
+// words goes into that blank: "from 5". The other numbers go in from the
+// back, and so does text. More values than blanks is refused with
+// { problem }.
 function fillBlanks(name, source, blanks, request) {
-  if (!blanks.length) return { values: null, note: '' };
-  const values = blanks.map(() => '');
   const { quoted, rest } = quotedIn(request);
-  for (const kind of [
-    { text: false, found: numbersIn(rest), one: 'numbers', many: 'numbers' },
-    { text: true, found: quoted, one: 'text', many: 'pieces of text in quotes' },
-  ]) {
-    let slots = blanks.map((b, i) => i).filter(i => blanks[i].text === kind.text);
-    if (!slots.length) continue;
-    if (kind.found.length > slots.length) {
-      const room = slots.length > 1 ? `${slots.length} blanks` : '1 blank';
-      return { problem: `${name} has ${room} for ${kind.one}, but the request has ${kind.found.length} ${kind.many} (${kind.found.join(', ')}); leave only what should go into the program` };
-    }
-    slots = slots.slice(slots.length - kind.found.length);
-    for (let i = 0; i < kind.found.length; i++) {
-      const b = blanks[slots[i]], found = kind.found[i];
-      if (b.text) {
-        const n = [...found].length;
-        if (n > TEXT_MAX) return { problem: `the text for ${name} can be ${TEXT_MAX} characters at most; this one has ${n}` };
-        if (!PRINTABLE.test(found)) return { problem: `the text for ${name} can have letters, numbers, spaces and punctuation only` };
-        values[slots[i]] = quoteText(found);
-        continue;
+  const numberSlots = [], textSlots = [];
+  blanks.forEach((b, i) => (b.text ? textSlots : numberSlots).push(i));
+  const unused = quoted.length && !textSlots.length ? `the text in quotes was not used, because ${name} has no blank for text` : '';
+  if (!blanks.length) return { values: null, note: unused };
+  const values = blanks.map(() => '');
+  const tooMany = (slots, one, found, many) => ({
+    problem: `${name} has ${slots > 1 ? slots + ' blanks' : '1 blank'} for ${one}, but the request has ${found.length} ${many} (${found.join(', ')}); leave only what should go into the program`,
+  });
+
+  // Numbers: first by the word in front of them, then from the back.
+  const ws = words(rest), numbers = [], before = [];
+  ws.forEach((w, i) => { if (wholeNumber(w) !== null) { numbers.push(w); before.push(i ? ws[i - 1] : ''); } });
+  if (numberSlots.length && numbers.length > numberSlots.length) return tooMany(numberSlots.length, 'numbers', numbers, 'numbers');
+  if (numberSlots.length) {
+    const place = numbers.map(() => -1), taken = new Set();
+    numbers.forEach((_, j) => {
+      for (const slot of numberSlots) {
+        if (!taken.has(slot) && blanks[slot].cues.includes(before[j])) { place[j] = slot; taken.add(slot); break; }
       }
-      const n = wholeNumber(found);
+    });
+    let free = numberSlots.filter(slot => !taken.has(slot));
+    free = free.slice(free.length - place.filter(at => at < 0).length);
+    for (let j = 0; j < numbers.length; j++) {
+      if (place[j] < 0) place[j] = free.shift();
+      const b = blanks[place[j]], n = wholeNumber(numbers[j]);
       if (n < b.min || n > b.max) {
-        return { problem: `${name} takes a number from ${b.min} to ${b.max} where it has ${source.substr(b.at, b.size)}; ${found} is outside that` };
+        return { problem: `${name} takes a number from ${b.min} to ${b.max} where it has ${source.substr(b.at, b.size)}; ${numbers[j]} is outside that` };
       }
-      values[slots[i]] = String(n);
+      values[place[j]] = String(n);
     }
   }
+
+  // Text: from the back.
+  if (textSlots.length && quoted.length > textSlots.length) return tooMany(textSlots.length, 'text', quoted, 'pieces of text in quotes');
+  if (textSlots.length) {
+    const slots = textSlots.slice(textSlots.length - quoted.length);
+    for (let i = 0; i < quoted.length; i++) {
+      const made = textValue(name, quoted[i]);
+      if (made.problem) return made;
+      values[slots[i]] = made.value;
+    }
+  }
+
   const notes = blanks.map((b, i) => {
     const was = source.substr(b.at, b.size);
     if (values[i] === '' || values[i] === was) { values[i] = ''; return was + ' kept'; }
     return was + ' -> ' + values[i];
   });
-  return { values, note: 'blanks: ' + notes.join(', ') };
+  return { values, note: 'blanks: ' + notes.join(', ') + (unused ? '; ' + unused : '') };
+}
+
+// ---------- writing new code (writer.go) ----------
+
+// A divider ends the words that belong to the text on its left.
+const DIVIDERS = new Set(['then', 'and', ',', ';', '.']);
+
+// wantsNewCode reports whether a request is one for the writer: it has text
+// in quotes, a word outside the quotes is a word of the pieces, and no word
+// outside the quotes points to a stored function alone.
+function wantsNewCode(m, vote, request) {
+  const { quoted, rest } = quotedIn(request);
+  if (!vote || !quoted.length) return false;
+  let found = false;
+  for (const w of words(rest)) {
+    const ofPieces = vote.index.has(w);
+    if (m.index.has(w) && !ofPieces) return false;
+    found = found || ofPieces;
+  }
+  return found;
+}
+
+// newCode decides, for every text in quotes, which piece it gets. The words
+// around a text decide: those after the last divider in front of it, and
+// those behind it up to the next divider. A text whose own words say nothing
+// gets the piece of the text before it. names are the names of the pieces.
+function newCode(vote, names, request) {
+  const { texts, gaps } = textsIn(request);
+  const around = texts.map(() => []);
+  gaps.forEach((gap, i) => {
+    const ws = words(gap);
+    if (i === 0) around[0].push(...ws);
+    else if (i === texts.length) around[i - 1].push(...ws);
+    else {
+      let cut = -1;
+      ws.forEach((w, k) => { if (DIVIDERS.has(w)) cut = k; });
+      if (cut >= 0) around[i - 1].push(...ws.slice(0, cut));
+      around[i].push(...ws.slice(cut + 1));
+    }
+  });
+  let piece = (pick(vote, gaps.join(' ')) || { best: 0 }).best;
+  const pieces = [];
+  for (let i = 0; i < texts.length; i++) {
+    const own = pick(vote, around[i].join(' '));
+    if (own) piece = own.best;
+    const made = textValue(names[piece], texts[i]);
+    if (made.problem) return made;
+    pieces.push({ piece, value: made.value });
+  }
+  return { pieces };
+}
+
+// pieceLines returns the lines inside a piece's function, ready for main.
+function pieceLines(source) {
+  const lines = source.split('\n');
+  let first = 0;
+  while (first < lines.length && !lines[first].startsWith('func ')) first++;
+  if (first + 2 > lines.length - 1) return '';
+  return lines.slice(first + 1, lines.length - 1).join('\n') + '\n';
 }
 
 // fillIn returns a function's source with new values in its blanks.
@@ -560,10 +694,10 @@ function parseDecls(text) {
 }
 
 // splitDoc separates a comment into the lines to keep in programs and the
-// values of its label, input, output and blank lines.
+// values of its label, input, output, blank and piece lines.
 function splitDoc(doc) {
   const isBlank = l => l.trim() === '//';
-  const kept = [], labels = [], input = [], output = [], blanks = [];
+  const kept = [], labels = [], input = [], output = [], blanks = [], piece = [];
   for (const line of doc) {
     const body = line.replace(/^\/\//, '').trim();
     const at = body.indexOf(':');
@@ -572,11 +706,12 @@ function splitDoc(doc) {
     else if (at >= 0 && key === 'input') input.push(value);
     else if (at >= 0 && key === 'output') output.push(value);
     else if (at >= 0 && key === 'blank') blanks.push(value);
+    else if (at >= 0 && key === 'piece') piece.push(value);
     else if (isBlank(line) && (!kept.length || isBlank(kept[kept.length - 1]))) continue;
     else kept.push(line);
   }
   while (kept.length && isBlank(kept[kept.length - 1])) kept.pop();
-  return { kept, labels, input, output, blanks };
+  return { kept, labels, input, output, blanks, piece };
 }
 
 // parseFile reads an examples file into base helpers and labeled functions.
@@ -584,8 +719,8 @@ function parseFile(text) {
   const { decls, imports, problems } = parseDecls(text);
   const helpers = [], examples = [];
   for (const d of decls) {
-    const { kept, labels, input, output, blanks } = splitDoc(d.doc);
-    if (d.kind === 'func' && labels.length) examples.push({ code: [...kept, ...d.body].join('\n'), labels, input, output, blanks });
+    const { kept, labels, input, output, blanks, piece } = splitDoc(d.doc);
+    if (d.kind === 'func' && labels.length) examples.push({ code: [...kept, ...d.body].join('\n'), labels, input, output, blanks, piece: piece.length > 0 });
     else helpers.push([...d.doc, ...d.body].join('\n'));
   }
   return { helpers: helpers.join('\n\n'), examples, imports, problems };
@@ -653,18 +788,32 @@ function buildPlan(data) {
     return seen;
   });
   const blanks = data.examples.map(ex => locateBlanks(ex).blanks);
-  return { units, names, ofExample, needs, blanks };
+  // The functions are the answers of the chooser; the pieces are the
+  // answers of the small vote that writes new code.
+  const pieces = data.examples.map(ex => !!ex.piece);
+  const funcIds = pieces.flatMap((isPiece, e) => isPiece ? [] : [e]), pieceIds = pieces.flatMap((isPiece, e) => isPiece ? [e] : []);
+  return { units, names, ofExample, needs, blanks, pieces, funcIds, pieceIds };
 }
 
-// program writes a complete Go program: the base main calling the chosen
-// functions in order, then those functions, then the helpers they use.
-// values maps an example to the new text for each of its blanks.
-function program(plan, steps, values = new Map()) {
-  const first = [], needed = new Set(), imports = new Set();
+// program writes a complete Go program. steps are example numbers, or
+// { e, values } with new text for the example's blanks. main does the steps
+// in order: for a function it has a call, and for a piece it has the piece's
+// own lines. After main come the functions it calls and the helpers anything
+// uses.
+function program(plan, steps) {
+  const first = [], needed = new Set(), imports = new Set(), source = new Map();
+  let body = '';
   for (const s of steps) {
-    if (!first.includes(plan.ofExample[s])) first.push(plan.ofExample[s]);
-    for (const u of plan.needs[s]) {
-      needed.add(u);
+    const { e, values } = typeof s === 'number' ? { e: s, values: null } : s;
+    const own = plan.ofExample[e];
+    const text = values ? fillIn(plan.units[own].text, plan.blanks[e], values) : plan.units[own].text;
+    if (plan.pieces[e]) body += pieceLines(text);
+    else {
+      body += `\t${plan.names[e]}()\n`;
+      if (!first.includes(own)) { first.push(own); source.set(own, text); }
+    }
+    for (const u of plan.needs[e]) {
+      if (u !== own || !plan.pieces[e]) needed.add(u);
       plan.units[u].imports.forEach(line => imports.add(line));
     }
   }
@@ -673,33 +822,45 @@ function program(plan, steps, values = new Map()) {
   let out = 'package main\n\n';
   if (lines.length === 1) out += `import ${lines[0]}\n\n`;
   else if (lines.length > 1) out += `import (\n\t${lines.join('\n\t')}\n)\n\n`;
-  out += 'func main() {\n' + steps.map(s => `\t${plan.names[s]}()\n`).join('') + '}\n';
-  const changed = new Map();
-  for (const [e, v] of values) changed.set(plan.ofExample[e], fillIn(plan.units[plan.ofExample[e]].text, plan.blanks[e], v));
-  return out + order.map(u => '\n' + (changed.get(u) ?? plan.units[u].text) + '\n').join('');
+  out += 'func main() {\n' + body + '}\n';
+  return out + order.map(u => '\n' + (source.get(u) ?? plan.units[u].text) + '\n').join('');
 }
 
-// writeProgram turns requests into one program, as "write" does: it picks a
-// function for each request and fills that function's blanks. It returns
+// trainModels trains the chooser on the functions and, when there are
+// pieces, the small vote among the pieces.
+function trainModels(data, plan, familyLines) {
+  const sets = ids => ids.map(e => usableLabels(data.examples[e].labels));
+  return { m: trainMatcher(sets(plan.funcIds), familyLines), vote: plan.pieceIds.length ? trainMatcher(sets(plan.pieceIds), familyLines) : null };
+}
+
+// writeProgram turns requests into one program, as "write" does. A request
+// goes to the chooser, which picks one function and fills its blanks, or to
+// the writer, which writes new code from the texts in quotes. It returns
 // { text, notes } or { problem }.
-function writeProgram(m, plan, requests) {
+function writeProgram(model, plan, requests) {
   const steps = [], notes = [], values = new Map();
   for (const request of requests) {
-    const found = pick(m, quotedIn(request).rest); // quoted words are something to print, so they don't vote
+    if (wantsNewCode(model.m, model.vote, request)) {
+      const made = newCode(model.vote, plan.pieceIds.map(e => plan.names[e]), request);
+      if (made.problem) return { problem: made.problem };
+      made.pieces.forEach(p => steps.push({ e: plan.pieceIds[p.piece], values: [p.value] }));
+      notes.push({ request, written: 'new code, one piece for each text: ' + made.pieces.map(p => `${plan.names[plan.pieceIds[p.piece]]} ${p.value}`).join(', ') });
+      continue;
+    }
+    const found = pick(model.m, quotedIn(request).rest); // quoted words are something to print, so they don't vote
     if (!found) return { problem: `I don't know how to write "${request}" yet: none of its words appear in the labels.`, unknown: true };
-    const e = found.best, text = plan.units[plan.ofExample[e]].text;
+    const e = plan.funcIds[found.best], text = plan.units[plan.ofExample[e]].text;
     const filled = fillBlanks(plan.names[e], text, plan.blanks[e], request);
     if (filled.problem) return { problem: filled.problem };
-    if (filled.values) {
-      if (values.has(e) && values.get(e).join('\n') !== filled.values.join('\n')) {
-        return { problem: `one program can use ${plan.names[e]} with one set of values, but "${request}" asks for different ones` };
-      }
-      values.set(e, filled.values);
+    const key = (filled.values || []).join('\n');
+    if (values.has(e) && values.get(e) !== key) {
+      return { problem: `one program can use ${plan.names[e]} with one set of values, but "${request}" asks for different ones` };
     }
-    steps.push(e);
+    values.set(e, key);
+    steps.push({ e, values: filled.values });
     notes.push({ request, found, blanks: filled.note });
   }
-  return { text: program(plan, steps, values), notes, steps };
+  return { text: program(plan, steps), notes, steps };
 }
 
 const FILE_HEADER = `// Training data for the code writer.
@@ -712,6 +873,12 @@ const FILE_HEADER = `// Training data for the code writer.
 // A "blank:" line names a number or a piece of text in the function that a
 // request can change: "count to 20" puts 20 where countUp has 10. Training
 // also runs the function with each number at its smallest and largest.
+//
+// A function with "piece: yes" is a piece. Its lines are written straight
+// into main, once for every text in double quotes in a request. That is how
+// new programs are written: say "Hi" then ask "Your name?" gives a main with
+// two lines that are not stored anywhere. The pieces are at the end of this
+// file.
 //
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
@@ -735,6 +902,7 @@ function serializeFile(data) {
     const split = code.findIndex(l => !l.startsWith('//'));
     const comment = code.slice(0, Math.max(split, 0));
     if (comment.length) comment.push('//');
+    if (ex.piece) comment.push('// piece: yes');
     for (const l of ex.labels) comment.push('// label: ' + l.trim());
     for (const l of ex.blanks || []) if (l.trim()) comment.push('// blank: ' + l.trim());
     for (const l of ex.input) comment.push(('// input: ' + l.trim()).trimEnd());
@@ -755,7 +923,7 @@ function findProblems(data, plan) {
     if (d.kind === 'func' && !d.names.length) problems.push({ at: -1, text: 'Base helpers: methods are not supported; use plain functions.' });
     if (d.names.includes('main') || d.names.includes('init')) problems.push({ at: -1, text: 'Base helpers: remove func main; it is written for you.' });
   });
-  if (data.examples.length < 2) problems.push({ at: -1, text: 'Training needs at least 2 functions.' });
+  if (data.examples.filter(ex => !ex.piece).length < 2) problems.push({ at: -1, text: 'Training needs at least 2 functions that are not pieces.' });
   const helperNames = new Set(helperCheck.decls.flatMap(d => d.names));
   const seenName = new Map(), seenLabel = new Map();
   data.examples.forEach((ex, i) => {
@@ -774,7 +942,14 @@ function findProblems(data, plan) {
       seenLabel.set(labelKey(label), i);
     }
     if (!ex.output.some(l => l.trim())) hints.push({ at: i, text: `${name} has no output line, so training only checks that it runs.` });
-    locateBlanks(ex).problems.forEach(text => problems.push({ at: i, text: `${name}: ${text}` }));
+    const located = locateBlanks(ex);
+    located.problems.forEach(text => problems.push({ at: i, text: `${name}: ${text}` }));
+    if (ex.piece && !located.problems.length && (located.blanks.length !== 1 || !located.blanks[0].text)) {
+      problems.push({ at: i, text: `${name} is a piece, so it needs exactly one blank, and that blank must be text in double quotes.` });
+    }
+    for (const label of labels) {
+      if (!labelWords(label).length) problems.push({ at: i, text: `The label "${label}" of ${name} has no word that votes. Joining words such as "the" and text in quotes do not count.` });
+    }
   });
   return { problems, hints };
 }
@@ -791,6 +966,12 @@ const SAMPLE = String.raw`// Training data for the code writer.
 // A "blank:" line names a number or a piece of text in the function that a
 // request can change: "count to 20" puts 20 where countUp has 10. Training
 // also runs the function with each number at its smallest and largest.
+//
+// A function with "piece: yes" is a piece. Its lines are written straight
+// into main, once for every text in double quotes in a request. That is how
+// new programs are written: say "Hi" then ask "Your name?" gives a main with
+// two lines that are not stored anywhere. The pieces are at the end of this
+// file.
 //
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
@@ -833,6 +1014,9 @@ func askNumber(question string) int {
 		fmt.Println("Please type a whole number, such as 42.")
 	}
 }
+
+// answer holds the last line the user typed when a piece asked a question.
+var answer string
 
 // sayHello prints a greeting.
 //
@@ -1024,6 +1208,51 @@ func echoUntilQuit() {
 		fmt.Println("You typed:", line)
 	}
 }
+
+// sayText prints one line of text.
+//
+// piece: yes
+// label: say "Hello"
+// label: print "Hello"
+// label: show "Hello" on the screen
+// label: display the message "Hello"
+// label: write the line "Hello"
+// label: tell the user "Hello"
+// blank: "Hello"
+// output: Hello
+func sayText() {
+	fmt.Println("Hello")
+}
+
+// askText asks a question, waits for the user to type a line, and remembers
+// it as the answer.
+//
+// piece: yes
+// label: ask "What is your name?"
+// label: ask the user "What is your name?"
+// label: ask the question "What is your name?"
+// label: prompt the user with "What is your name?"
+// label: get the user's reply to "What is your name?"
+// blank: "What is your name?"
+// input: Ada
+// output: What is your name?
+func askText() {
+	answer = ask("What is your name?" + " ")
+}
+
+// sayAnswer prints a text followed by the last answer the user typed.
+//
+// piece: yes
+// label: say "Hello," with the answer
+// label: say "Hello," and the answer
+// label: print "Hello," and what they answered
+// label: show "Hello," followed by the answer
+// label: answer back with "Hello,"
+// blank: "Hello,"
+// output: Hello,
+func sayAnswer() {
+	fmt.Println("Hello,", answer)
+}
 `;
 
 const SAMPLE_FAMILIES = String.raw`# Word families: the words on one line count as the same word.
@@ -1081,7 +1310,7 @@ function say(message, isError) {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function setData(parsed, fileName) {
-  parsed.examples.forEach(ex => { ex.blanks ??= []; });
+  parsed.examples.forEach(ex => { ex.blanks ??= []; ex.piece ??= false; });
   Object.assign(state, { helpers: parsed.helpers, examples: parsed.examples, imports: parsed.imports, selected: 0, dirty: false, fileName, steps: [''] });
   refresh();
   renderEditor();
@@ -1106,7 +1335,8 @@ function refresh() {
   renderFamilies();
 }
 
-const labelSets = () => state.examples.map(ex => usableLabels(ex.labels));
+// The labels of the functions the chooser picks from. Pieces have a vote of their own.
+const labelSets = () => state.plan.funcIds.map(e => usableLabels(state.examples[e].labels));
 
 // The families panel: how many there are, and which family a word is in.
 function renderFamilies() {
@@ -1157,7 +1387,8 @@ $('famExportBtn').onclick = () => {
 
 function renderList() {
   const { plan, found } = state;
-  $('count').textContent = plural(state.examples.length, 'function');
+  const pieces = state.examples.filter(ex => ex.piece).length;
+  $('count').textContent = plural(state.examples.length - pieces, 'function') + (pieces ? ', ' + plural(pieces, 'piece') : '');
   const item = (label, detail, key, bad) => {
     const li = el('li', 'border-b border-slate-200');
     const button = el('button', 'block w-full px-2 py-2 text-left hover:bg-white ' + (state.selected === key ? 'bg-white shadow-[inset_3px_0_0_0_#0f766e]' : ''));
@@ -1171,7 +1402,7 @@ function renderList() {
   const rows = state.examples.map((ex, i) => {
     const bad = found.problems.some(p => p.at === i);
     const reads = [...plan.needs[i]].some(u => plan.units[u].readsInput);
-    const detail = bad ? 'needs fixing' : `${plural(usableLabels(ex.labels).length, 'label')}, ${reads ? 'reads input' : 'prints only'}`;
+    const detail = bad ? 'needs fixing' : `${ex.piece ? 'piece, ' : ''}${plural(usableLabels(ex.labels).length, 'label')}, ${reads ? 'reads input' : 'prints only'}`;
     return item(plan.names[i] || '(no name yet)', detail, i, bad);
   });
   rows.push(item('Base helpers', 'shared by the functions', 'helpers', found.problems.some(p => p.at === -1 && p.text.startsWith('Base helpers'))));
@@ -1247,6 +1478,20 @@ function lineRows(ex, field, prefix, placeholder, addText) {
   return wrap;
 }
 
+// A piece is written into main once for every text in quotes, instead of
+// being handed back as a function.
+function pieceToggle(ex) {
+  const label = el('label', 'mb-4 flex items-start gap-2 text-sm');
+  const box = el('input', 'mt-1');
+  box.type = 'checkbox';
+  box.checked = !!ex.piece;
+  box.onchange = () => { ex.piece = box.checked; changed(); renderEditor(); };
+  const text = el('span', '');
+  text.append(el('strong', 'font-semibold', 'Piece. '), 'Its lines are written straight into main, once for every text in double quotes. This is how new code is written. A piece needs one blank, for text. In the file this is the line ', el('span', 'code', '// piece: yes'), '.');
+  label.append(box, text);
+  return label;
+}
+
 function renderEditor() {
   const editor = $('editor');
   $('deleteBtn').classList.toggle('hidden', state.selected === 'helpers' || !state.examples.length);
@@ -1273,8 +1518,9 @@ function renderEditor() {
   box.onchange = () => {
     const code = ex.code.split('\n');
     const split = Math.max(code.findIndex(l => !l.startsWith('//')), 0);
-    const { kept, labels, input, output, blanks } = splitDoc(code.slice(0, split));
-    if (!labels.length && !input.length && !output.length && !blanks.length) return;
+    const { kept, labels, input, output, blanks, piece } = splitDoc(code.slice(0, split));
+    if (!labels.length && !input.length && !output.length && !blanks.length && !piece.length) return;
+    ex.piece = ex.piece || piece.length > 0;
     ex.blanks.push(...blanks);
     ex.labels.push(...labels);
     ex.input.push(...input);
@@ -1284,7 +1530,8 @@ function renderEditor() {
     renderEditor();
   };
   editor.replaceChildren(
-    heading('Labels', 'Requests that should produce this function. Each is a comment line above it in the file.'),
+    pieceToggle(ex),
+    heading('Labels', ex.piece ? 'Requests that should use this piece. Put a sample text in double quotes where the request will carry its own.' : 'Requests that should produce this function. Each is a comment line above it in the file.'),
     lineRows(ex, 'labels', '// label:', 'a request, such as: ask for a name and say hello', 'Add a label'),
     heading('Blanks', 'Values in the code that a request can change: a number, such as 10, or text in double quotes. Add min and max to limit a number: 5 min 1 max 40.'),
     lineRows(ex, 'blanks', '// blank:', 'a value the code uses once, such as 10', 'Add a blank'),
@@ -1297,7 +1544,7 @@ function renderEditor() {
 }
 
 $('addBtn').onclick = () => {
-  state.examples.push({ code: NEW_FUNCTION, labels: [''], blanks: [], input: [], output: ['Hello!'] });
+  state.examples.push({ code: NEW_FUNCTION, labels: [''], blanks: [], piece: false, input: [], output: ['Hello!'] });
   state.selected = state.examples.length - 1;
   changed();
   renderEditor();
@@ -1351,7 +1598,7 @@ $('exportBtn').onclick = () => {
 
 function trained() {
   if (state.found.problems.length) return null;
-  state.trained ??= trainMatcher(labelSets(), parseFamilies(state.families).lines);
+  state.trained ??= trainModels(state, state.plan, parseFamilies(state.families).lines);
   return state.trained;
 }
 
@@ -1396,12 +1643,17 @@ $('tryForm').onsubmit = e => {
   if (written.problem) {
     return result.replaceChildren(el('p', 'text-red-800', written.problem + (written.unknown ? ' Add a function for it, or a label that uses those words.' : '.')));
   }
-  const notes = written.notes.map(({ request, found, blanks }) => {
+  const names = state.plan.funcIds.map(e => state.plan.names[e]);
+  const notes = written.notes.map(({ request, found, blanks, written: made }) => {
+    const note = el('p', 'text-slate-700');
+    if (made) {
+      note.append(`"${request}" is written new: `, el('span', 'code block text-[13px] text-teal-800', made));
+      return note;
+    }
     let second = (found.best + 1) % found.p.length;
     found.p.forEach((v, i) => { if (i !== found.best && v > found.p[second]) second = i; });
-    const note = el('p', 'text-slate-700');
-    note.append(`"${request}" picks `, el('strong', 'code font-semibold text-slate-900', state.plan.names[found.best]),
-      `, ${(100 * found.p[found.best]).toFixed(0)}% match (next closest: ${state.plan.names[second]}, ${(100 * found.p[second]).toFixed(0)}%)`);
+    note.append(`"${request}" picks `, el('strong', 'code font-semibold text-slate-900', names[found.best]),
+      `, ${(100 * found.p[found.best]).toFixed(0)}% match (next closest: ${names[second]}, ${(100 * found.p[second]).toFixed(0)}%)`);
     if (blanks) note.append(el('span', 'code block text-[13px] text-teal-800', blanks));
     return note;
   });
@@ -1431,15 +1683,17 @@ $('checkBtn').onclick = () => {
   let total = 0;
   state.examples.forEach((ex, i) => usableLabels(ex.labels).forEach(label => {
     total++;
-    const found = pick(model, label);
-    if (found.best === i) return;
+    // A function's labels go to the chooser, a piece's labels to the vote among the pieces.
+    const ids = ex.piece ? state.plan.pieceIds : state.plan.funcIds;
+    const found = pick(ex.piece ? model.vote : model.m, quotedIn(label).rest);
+    if (found && ids[found.best] === i) return;
     const row = el('p', 'rounded bg-amber-50 px-3 py-2 text-amber-900');
-    row.append(el('span', 'code', `"${label}"`), ` is a label of ${state.plan.names[i]} but picks ${state.plan.names[found.best]}. Give it a word the other function does not use.`);
+    row.append(el('span', 'code', `"${label}"`), ` is a label of ${state.plan.names[i]} but picks ${found ? state.plan.names[ids[found.best]] : 'nothing'}. Give it a word the other ${ex.piece ? 'pieces do' : 'function does'} not use.`);
     rows.push(row);
   }));
   const counts = state.examples.map(ex => usableLabels(ex.labels).length);
   const summary = el('p', rows.length ? 'text-slate-900' : 'rounded bg-teal-50 px-3 py-2 text-teal-900',
-    `${total - rows.length} of ${plural(total, 'label')} pick their own function.`);
+    `${total - rows.length} of ${plural(total, 'label')} pick their own function or piece.`);
   const spread = Math.max(...counts) > 2 * Math.min(...counts)
     ? [el('p', 'rounded bg-amber-50 px-3 py-2 text-amber-900', `The functions have between ${Math.min(...counts)} and ${Math.max(...counts)} labels. Even counts keep one function from outvoting the others.`)]
     : [];

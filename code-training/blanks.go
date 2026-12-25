@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -32,9 +33,10 @@ const (
 
 // blank is one value a request can replace.
 type blank struct {
-	text     bool // a piece of text; otherwise a whole number
-	at, size int  // where the value is in the function's source
-	min, max int  // the numbers allowed
+	text     bool     // a piece of text; otherwise a whole number
+	at, size int      // where the value is in the function's source
+	min, max int      // the numbers allowed
+	cues     []string // words that stand right before this number in the labels
 }
 
 // parseBlank reads the value of a "blank:" line. It returns the value as it
@@ -131,40 +133,71 @@ func findBlanks(fn *ast.FuncDecl, lines []string, offset func(token.Pos) int) ([
 	return blanks, nil
 }
 
-// numbersIn returns the whole numbers a request writes in digits.
-func numbersIn(request string) []string {
-	var out []string
-	for _, w := range words(request) {
-		if _, ok := wholeNumber(w); ok {
-			out = append(out, w)
+// learnCues finds, for every number blank, the words that stand right
+// before its number in the labels: in "count from 1 to 10" that is "from"
+// for the 1 and "to" for the 10. This is how word order tells the numbers of
+// a request apart. A word that stands before two different blanks is no help
+// and is dropped.
+func (ex *example) learnCues(source string) {
+	owner := map[string]int{} // cue word -> its blank, or -1 when it has two
+	for _, label := range ex.labels {
+		ws := words(label)
+		for i := 1; i < len(ws); i++ {
+			n, isNumber := wholeNumber(ws[i])
+			if _, afterNumber := wholeNumber(ws[i-1]); !isNumber || afterNumber {
+				continue
+			}
+			for b, bl := range ex.blanks {
+				if bl.text || source[bl.at:bl.at+bl.size] != strconv.Itoa(n) {
+					continue
+				}
+				if old, seen := owner[ws[i-1]]; seen && old != b {
+					owner[ws[i-1]] = -1
+				} else {
+					owner[ws[i-1]] = b
+				}
+			}
 		}
 	}
-	return out
+	for word, b := range owner {
+		if b >= 0 {
+			ex.blanks[b].cues = append(ex.blanks[b].cues, word)
+		}
+	}
+	for b := range ex.blanks {
+		sort.Strings(ex.blanks[b].cues)
+	}
 }
 
-// quotedIn returns the pieces of text a request puts in double quotes,
-// straight or curly, and the request without them.
-func quotedIn(request string) (quoted []string, rest string) {
-	open, start, end := false, 0, 0
+// textsIn splits a request at its texts in double quotes, straight or
+// curly. gaps has one more entry than texts: the words before the first
+// text, between each two, and after the last.
+func textsIn(request string) (texts, gaps []string) {
+	open, start, last, gap := false, 0, 0, ""
 	for i, r := range request {
 		if r != '"' && r != '\u201c' && r != '\u201d' {
 			continue
 		}
 		if open {
 			if text := strings.TrimSpace(request[start:i]); text != "" {
-				quoted = append(quoted, text)
+				texts, gaps, gap = append(texts, text), append(gaps, gap), ""
 			}
-			end = i + utf8.RuneLen(r)
+			last = i + utf8.RuneLen(r)
 		} else {
-			rest += request[end:i] + " "
-			start = i + utf8.RuneLen(r)
+			gap += request[last:i] + " "
+			start, last = i+utf8.RuneLen(r), i
 		}
 		open = !open
 	}
-	if open { // a quote mark that never closes is left as it is
-		return quoted, rest + request[start-1:]
-	}
-	return quoted, rest + request[end:]
+	// A quote mark that never closes is left as it is.
+	return texts, append(gaps, gap+request[last:])
+}
+
+// quotedIn returns the texts a request puts in double quotes, and the
+// request without them.
+func quotedIn(request string) (quoted []string, rest string) {
+	texts, gaps := textsIn(request)
+	return texts, strings.Join(gaps, " ")
 }
 
 // quote writes text as a Go string. The text is known to be printable.
@@ -172,63 +205,116 @@ func quote(text string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text) + `"`
 }
 
+// textValue checks a text from a request and writes it as Go source.
+func textValue(name, text string) (string, error) {
+	if n := utf8.RuneCountInString(text); n > textMax {
+		return "", fmt.Errorf("the text for %s can be %d characters at most; this one has %d", name, textMax, n)
+	}
+	if strings.IndexFunc(text, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return "", fmt.Errorf("the text for %s can have letters, numbers, spaces and punctuation only", name)
+	}
+	return quote(text), nil
+}
+
 // fill works out what goes into a function's blanks for one request. It
 // returns the new source text for each blank, or "" where the blank keeps
 // its own value, and a note that says what happened.
 //
-// Values go in from the back: the last number in the request fills the last
-// number blank, the one before it fills the blank before that. Text works
-// the same way. A request with more values than the function has blanks is
-// refused, because there is no safe way to guess which ones were meant.
+// A number that follows one of a blank's cue words goes into that blank:
+// "from 5" fills the blank that the labels show after "from". The other
+// numbers go in from the back: the last one fills the last free blank. Text
+// goes in from the back too. A request with more values than the function
+// has blanks is refused, because there is no safe way to guess which ones
+// were meant.
 func (c *code) fill(e int, request string) ([]string, string, error) {
 	ex := c.examples[e]
+	quoted, rest := quotedIn(request)
+	var numberSlots, textSlots []int
+	for i, b := range ex.blanks {
+		if b.text {
+			textSlots = append(textSlots, i)
+		} else {
+			numberSlots = append(numberSlots, i)
+		}
+	}
+	unused := ""
+	if len(quoted) > 0 && len(textSlots) == 0 {
+		unused = fmt.Sprintf("the text in quotes was not used, because %s has no blank for text", ex.name)
+	}
 	if len(ex.blanks) == 0 {
-		return nil, "", nil
+		return nil, unused, nil
 	}
 	source := c.decls[ex.decl]
 	values := make([]string, len(ex.blanks))
-	quoted, rest := quotedIn(request)
-	for _, kind := range []struct {
-		text      bool
-		found     []string
-		one, many string
-	}{{false, numbersIn(rest), "numbers", "numbers"}, {true, quoted, "text", "pieces of text in quotes"}} {
-		var slots []int
-		for i, b := range ex.blanks {
-			if b.text == kind.text {
-				slots = append(slots, i)
-			}
+	tooMany := func(slots int, one string, found []string, many string) error {
+		room := "1 blank"
+		if slots > 1 {
+			room = fmt.Sprintf("%d blanks", slots)
 		}
-		if len(slots) == 0 {
-			continue
+		return fmt.Errorf("%s has %s for %s, but the request has %d %s (%s); leave only what should go into the program",
+			ex.name, room, one, len(found), many, strings.Join(found, ", "))
+	}
+
+	// Numbers: first by the word in front of them, then from the back.
+	var numbers, before []string
+	ws := words(rest)
+	for i, w := range ws {
+		if _, ok := wholeNumber(w); ok {
+			numbers, before = append(numbers, w), append(before, strings.Join(ws[max(i-1, 0):i], ""))
 		}
-		if len(kind.found) > len(slots) {
-			room := "1 blank"
-			if len(slots) > 1 {
-				room = fmt.Sprintf("%d blanks", len(slots))
-			}
-			return nil, "", fmt.Errorf("%s has %s for %s, but the request has %d %s (%s); leave only what should go into the program",
-				ex.name, room, kind.one, len(kind.found), kind.many, strings.Join(kind.found, ", "))
-		}
-		slots = slots[len(slots)-len(kind.found):]
-		for i, found := range kind.found {
-			b := ex.blanks[slots[i]]
-			if b.text {
-				if n := utf8.RuneCountInString(found); n > textMax {
-					return nil, "", fmt.Errorf("the text for %s can be %d characters at most; this one has %d", ex.name, textMax, n)
+	}
+	if len(numberSlots) > 0 && len(numbers) > len(numberSlots) {
+		return nil, "", tooMany(len(numberSlots), "numbers", numbers, "numbers")
+	}
+	if len(numberSlots) > 0 {
+		place := make([]int, len(numbers)) // the blank each number goes into
+		taken := map[int]bool{}
+		waiting := 0
+		for j := range numbers {
+			place[j] = -1
+			for _, slot := range numberSlots {
+				if !taken[slot] && contains(ex.blanks[slot].cues, before[j]) {
+					place[j], taken[slot] = slot, true
+					break
 				}
-				if strings.IndexFunc(found, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
-					return nil, "", fmt.Errorf("the text for %s can have letters, numbers, spaces and punctuation only", ex.name)
-				}
-				values[slots[i]] = quote(found)
-				continue
 			}
-			n, _ := wholeNumber(found)
+			if place[j] < 0 {
+				waiting++
+			}
+		}
+		var free []int
+		for _, slot := range numberSlots {
+			if !taken[slot] {
+				free = append(free, slot)
+			}
+		}
+		free = free[len(free)-waiting:]
+		for j, text := range numbers {
+			if place[j] < 0 {
+				place[j], free = free[0], free[1:]
+			}
+			b := ex.blanks[place[j]]
+			n, _ := wholeNumber(text)
 			if n < b.min || n > b.max {
 				return nil, "", fmt.Errorf("%s takes a number from %d to %d where it has %s; %s is outside that",
-					ex.name, b.min, b.max, source[b.at:b.at+b.size], found)
+					ex.name, b.min, b.max, source[b.at:b.at+b.size], text)
 			}
-			values[slots[i]] = strconv.Itoa(n)
+			values[place[j]] = strconv.Itoa(n)
+		}
+	}
+
+	// Text: from the back.
+	if len(textSlots) > 0 && len(quoted) > len(textSlots) {
+		return nil, "", tooMany(len(textSlots), "text", quoted, "pieces of text in quotes")
+	}
+	if len(textSlots) > 0 {
+		textSlots = textSlots[len(textSlots)-len(quoted):]
+		for i, text := range quoted {
+			value, err := textValue(ex.name, text)
+			if err != nil {
+				return nil, "", err
+			}
+			values[textSlots[i]] = value
 		}
 	}
 
@@ -242,7 +328,20 @@ func (c *code) fill(e int, request string) ([]string, string, error) {
 			notes[i] = was + " -> " + values[i]
 		}
 	}
-	return values, "blanks: " + strings.Join(notes, ", "), nil
+	note := "blanks: " + strings.Join(notes, ", ")
+	if unused != "" {
+		note += "; " + unused
+	}
+	return values, note, nil
+}
+
+func contains(list []string, word string) bool {
+	for _, w := range list {
+		if w == word {
+			return true
+		}
+	}
+	return false
 }
 
 // fillIn returns a function's source with new values in its blanks.

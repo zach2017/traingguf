@@ -178,7 +178,7 @@ func TestTrainSaveLoad(t *testing.T) {
 	}
 	for i, ex := range c.examples {
 		for _, label := range ex.labels {
-			if got, _, err := m2.pick(label); err != nil || got != i {
+			if got, _, err := m2.choose(label); !ex.piece && (err != nil || got != i) {
 				t.Errorf("%q should pick %s, got %s (%v)", label, ex.name, c.examples[got].name, err)
 			}
 		}

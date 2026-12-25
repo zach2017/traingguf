@@ -191,10 +191,11 @@ To tune this version, change one thing at a time and compare the score:
 
 The [code-training](code-training/README.md) folder applies the same idea to code. It trains a model that writes small Go console programs from labeled example functions, and it loads into Ollama and llama.cpp the same way. It has its own README, scripts, a page for editing function snippets, and a tutorial on how full-size models learn to write code.
 
-The code model has two upgrades that the sentence labeler does not have:
+The code model has upgrades that the sentence labeler does not have:
 
-- **Word families.** "counting" counts as "count", and "flip" as "reverse". Regular word forms are made by spelling rules, and words that mean the same are listed in a small file.
-- **Blanks.** A number or quoted text from the request goes into the program: `"count from 5 to 20"` gives a program that counts from 5 to 20.
+- **Word families.** "counting" counts as "count", and "flip" as "reverse". Regular word forms are made by spelling rules, and words that mean the same are listed in a small file. Small joining words such as "a" and "the" do not vote.
+- **Blanks.** A number from the request goes into the program, and the word in front of it says where: `"count to 20 from 5"` gives a program that counts from 5 to 20.
+- **New code.** `say "Hi" then ask "Your name?"` gives a program that is not stored anywhere. It is written from the texts in quotes, one line each.
 
 Its tutorial also compares the model with the big ones, such as Claude and Gemini, and lists eight steps for growing it.
 
@@ -202,16 +203,16 @@ Its tutorial also compares the model with the big ones, such as Claude and Gemin
 
 Open `tutorial.html` by double-clicking it. Nothing is installed or uploaded. The page needs an internet connection for its styling, typeface and GitHub icon. Without one it still works, with plainer looks.
 
-It has 14 short chapters, shown one at a time:
+It has 15 short chapters, shown one at a time:
 
 - what a model and training are, starting with the positive, negative and question sentences
 - how the words vote and how the points are learned, with the numbers on screen
 - code training: labels, the `input:` and `output:` checks, how to label well, and a lab for tuning
-- two upgrades for the code model, word families and blanks, with a demo of each
+- five upgrades for the code model, with a demo of each: word families, blanks, joining words, word order for numbers, and writing new code
 - running everything on your own computer, with Ollama and llama.cpp
 - how full-size models learn to write code, and how they differ from this one, with links to the research
 - a map of every file in this folder, and where to learn more
-- a quiz of 16 questions, and a certificate to print or save at 12 or more right (75%)
+- a quiz of 20 questions, and a certificate to print or save at 15 or more right (75%)
 
 Pop-ups explain each term and hold the extra detail and the references. There is a light and a dark mode. The colors were checked for contrast and for color-blind readers, and nothing depends on color alone.
 

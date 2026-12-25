@@ -9,6 +9,12 @@
 // request can change: "count to 20" puts 20 where countUp has 10. Training
 // also runs the function with each number at its smallest and largest.
 //
+// A function with "piece: yes" is a piece. Its lines are written straight
+// into main, once for every text in double quotes in a request. That is how
+// new programs are written: say "Hi" then ask "Your name?" gives a main with
+// two lines that are not stored anywhere. The pieces are at the end of this
+// file.
+//
 // Declarations without labels are the base helpers. They are added to a
 // program only when a chosen function uses them.
 //
@@ -50,6 +56,9 @@ func askNumber(question string) int {
 		fmt.Println("Please type a whole number, such as 42.")
 	}
 }
+
+// answer holds the last line the user typed when a piece asked a question.
+var answer string
 
 // sayHello prints a greeting.
 //
@@ -240,4 +249,49 @@ func echoUntilQuit() {
 		}
 		fmt.Println("You typed:", line)
 	}
+}
+
+// sayText prints one line of text.
+//
+// piece: yes
+// label: say "Hello"
+// label: print "Hello"
+// label: show "Hello" on the screen
+// label: display the message "Hello"
+// label: write the line "Hello"
+// label: tell the user "Hello"
+// blank: "Hello"
+// output: Hello
+func sayText() {
+	fmt.Println("Hello")
+}
+
+// askText asks a question, waits for the user to type a line, and remembers
+// it as the answer.
+//
+// piece: yes
+// label: ask "What is your name?"
+// label: ask the user "What is your name?"
+// label: ask the question "What is your name?"
+// label: prompt the user with "What is your name?"
+// label: get the user's reply to "What is your name?"
+// blank: "What is your name?"
+// input: Ada
+// output: What is your name?
+func askText() {
+	answer = ask("What is your name?" + " ")
+}
+
+// sayAnswer prints a text followed by the last answer the user typed.
+//
+// piece: yes
+// label: say "Hello," with the answer
+// label: say "Hello," and the answer
+// label: print "Hello," and what they answered
+// label: show "Hello," followed by the answer
+// label: answer back with "Hello,"
+// blank: "Hello,"
+// output: Hello,
+func sayAnswer() {
+	fmt.Println("Hello,", answer)
 }

@@ -12,11 +12,15 @@ package main
 //   - Output: each example's whole program is a single token. The token for
 //     the function with the highest score wins, and then the model stops.
 //
-// A request therefore gets the same program here and in Ollama. The pieces
+// A request therefore gets the same program here and in Ollama. The parts
 // for building programs with several functions are stored in the file too,
 // and so is the place of every blank. Filling blanks is done by this program
 // after the choice is made: an answer that is one stored token cannot carry
 // a new number, so Ollama answers with the example's own values.
+//
+// The pieces for writing new code, and the small vote that chooses among
+// them, are stored as plain entries next to the rest. Ollama does not use
+// them: new code is written by this program.
 
 import (
 	"bytes"
@@ -86,7 +90,7 @@ func encode(m *matcher, c *code) []byte {
 		tokens = append(tokens, wordMark+w)
 		familyOf[i] = m.vocab[m.index[w]]
 	}
-	for i := range c.examples {
+	for i := 0; i < nc; i++ {
 		tokens = append(tokens, c.program([]int{i}))
 	}
 	tokens = append(tokens, unknownText)
@@ -174,11 +178,13 @@ func encode(m *matcher, c *code) []byte {
 		{"output.weight", []int{dim, len(tokens)}, head},
 	}
 
-	// The pieces for programs with several functions.
-	names := make([]string, nc)
-	parts := make([]string, nc)   // the function's declaration number, then the ones it needs
-	imports := make([]string, nc) // one import line per line
-	blanks := make([]string, nc)  // per blank: kind, place, size and, for numbers, smallest and largest
+	// What it takes to write programs: every example, functions first and
+	// then the pieces.
+	names := make([]string, len(c.examples))
+	parts := make([]string, len(names))   // the example's declaration number, then the ones it needs
+	imports := make([]string, len(names)) // one import line per line
+	blanks := make([]string, len(names))  // per blank: kind, place, size and, for numbers, smallest and largest
+	cues := make([]string, len(names))    // per blank, after a semicolon: the words that stand before its number
 	for i, ex := range c.examples {
 		for _, b := range ex.blanks {
 			kind := "number"
@@ -186,6 +192,7 @@ func encode(m *matcher, c *code) []byte {
 				kind = "text"
 			}
 			blanks[i] += fmt.Sprintf("%s %d %d %d %d ", kind, b.at, b.size, b.min, b.max)
+			cues[i] += ";" + strings.Join(b.cues, " ")
 		}
 		names[i] = ex.name
 		parts[i] = strconv.Itoa(ex.decl)
@@ -209,8 +216,25 @@ func encode(m *matcher, c *code) []byte {
 	w.kv("codegen.imports", imports)
 	w.kv("codegen.declarations", c.decls)
 	w.kv("codegen.blanks", blanks)
+	w.kv("codegen.blank_cues", cues)
+	w.kv("codegen.function_count", uint32(nc))
 	w.kv("codegen.word_count", uint32(nv))
 	w.kv("codegen.spelling_family", familyOf)
+	if v := c.pieceVote; v != nil {
+		var also []string // "spelling family" for the spellings that are not family names
+		for _, spelling := range v.spellings() {
+			also = append(also, spelling+" "+v.vocab[v.index[spelling]])
+		}
+		points := make([]string, len(v.vocab)) // per family, its points for each piece
+		for f := range v.vocab {
+			for p := 0; p < v.classes; p++ {
+				points[f] += strconv.FormatFloat(float64(v.weights[p*len(v.vocab)+f]), 'g', -1, 32) + " "
+			}
+		}
+		w.kv("codegen.piece_words", v.vocab)
+		w.kv("codegen.piece_spellings", also)
+		w.kv("codegen.piece_points", points)
+	}
 	w.kv("codegen.scale", scale)
 	w.kv("general.file_type", uint32(0)) // all F32
 	w.kv("general.alignment", uint32(alignment))
@@ -412,20 +436,25 @@ func readModel(path string) (*matcher, *code, error) {
 	imports, _ := meta["codegen.imports"].([]string)
 	decls, _ := meta["codegen.declarations"].([]string)
 	blanks, _ := meta["codegen.blanks"].([]string)
+	cues, _ := meta["codegen.blank_cues"].([]string)
 	familyOf, _ := meta["codegen.spelling_family"].([]string)
+	funcs := len(names) // older files hold functions only
+	if n, ok := meta["codegen.function_count"].(float64); ok {
+		funcs = int(n)
+	}
 	tokens, _ := meta["tokenizer.ggml.tokens"].([]string)
 	nv, _ := meta["codegen.word_count"].(float64)
 	scale, _ := meta["codegen.scale"].(float64)
 	wrong := fmt.Errorf("%s was not made by this program; run train to make a model", path)
-	if len(names) < 2 || len(parts) != len(names) || len(imports) != len(names) || scale <= 0 ||
-		embdAt < 0 || dim < len(names) || numSpecial+int(nv)+len(familyOf) > len(tokens) ||
-		(blanks != nil && len(blanks) != len(names)) {
+	if funcs < 2 || funcs > len(names) || len(parts) != len(names) || len(imports) != len(names) || scale <= 0 ||
+		embdAt < 0 || dim < funcs || numSpecial+int(nv)+len(familyOf) > len(tokens) ||
+		(blanks != nil && len(blanks) != len(names)) || (cues != nil && len(cues) != len(names)) {
 		return nil, nil, wrong
 	}
 
-	c := &code{decls: decls}
+	c := &code{decls: decls, funcs: funcs}
 	for i, name := range names {
-		ex := example{name: name}
+		ex := example{name: name, piece: i >= funcs}
 		for j, field := range strings.Fields(parts[i]) {
 			d, err := strconv.Atoi(field)
 			if err != nil || d < 0 || d >= len(decls) {
@@ -458,6 +487,17 @@ func readModel(path string) (*matcher, *code, error) {
 				return nil, nil, wrong
 			}
 		}
+		if cues != nil && cues[i] != "" {
+			each := strings.Split(cues[i], ";")[1:]
+			if len(each) != len(ex.blanks) {
+				return nil, nil, wrong
+			}
+			for b := range ex.blanks {
+				if words := strings.Fields(each[b]); len(words) > 0 {
+					ex.blanks[b].cues = words
+				}
+			}
+		}
 		c.examples = append(c.examples, ex)
 	}
 
@@ -465,7 +505,38 @@ func readModel(path string) (*matcher, *code, error) {
 	for i := range vocab {
 		vocab[i] = strings.TrimPrefix(tokens[numSpecial+i], wordMark)
 	}
-	m := newMatcher(len(names), vocab)
+	if words, ok := meta["codegen.piece_words"].([]string); ok && funcs < len(names) {
+		also, _ := meta["codegen.piece_spellings"].([]string)
+		points, _ := meta["codegen.piece_points"].([]string)
+		v := newMatcher(len(names)-funcs, words)
+		if len(points) != len(words) {
+			return nil, nil, wrong
+		}
+		for _, pair := range also {
+			spelling, name, _ := strings.Cut(pair, " ")
+			id, ok := v.index[name]
+			if !ok {
+				return nil, nil, wrong
+			}
+			v.index[spelling] = id
+		}
+		for f := range words {
+			fields := strings.Fields(points[f])
+			if len(fields) != v.classes {
+				return nil, nil, wrong
+			}
+			for p, field := range fields {
+				value, err := strconv.ParseFloat(field, 32)
+				if err != nil {
+					return nil, nil, wrong
+				}
+				v.weights[p*len(words)+f] = float32(value)
+			}
+		}
+		c.pieceVote = v
+	}
+
+	m := newMatcher(funcs, vocab)
 	for i, name := range familyOf {
 		id, ok := m.index[name]
 		if !ok {
@@ -482,7 +553,7 @@ func readModel(path string) (*matcher, *code, error) {
 		return nil, nil, fmt.Errorf("reading %s: %w", path, r.err)
 	}
 	for w := range vocab {
-		for cl := range names {
+		for cl := 0; cl < funcs; cl++ {
 			m.weights[cl*len(vocab)+w] = float32(float64(embd[(numSpecial+w)*dim+cl]) / scale)
 		}
 	}

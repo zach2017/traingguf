@@ -5,7 +5,10 @@ package main
 // The examples file is ordinary Go. A function whose comment has "label:"
 // lines is a training example. Every other declaration is a base helper that
 // is added to a program only when a chosen function uses it. "blank:" lines
-// mark values a request can change; blanks.go explains them.
+// mark values a request can change; blanks.go explains them. A function with
+// "piece: yes" is a piece: its lines are written straight into main, once
+// for every text in a request, which is how the program writes new code
+// (writer.go).
 
 import (
 	"bytes"
@@ -26,6 +29,7 @@ type example struct {
 	input   []string // lines typed into the program when it is checked
 	output  []string // text the program must then print, in this order
 	blanks  []blank  // values in the function a request can change
+	piece   bool     // its lines are written into main instead of being called
 	decl    int      // where the function is in code.decls
 	needs   []int    // other declarations it uses, directly or through helpers
 	imports []string // import lines for all of that, such as `"fmt"`
@@ -35,6 +39,10 @@ type example struct {
 type code struct {
 	decls    []string // each declaration in the examples file, ready to paste into a program
 	examples []example
+	funcs    int // the first funcs examples are functions to choose from; the rest are pieces
+
+	pieceVote *matcher // chooses among the pieces; nil when there are none
+	pieceData []sample // its training data
 }
 
 func parseFile(path string) (*code, error) {
@@ -112,15 +120,15 @@ func parseSource(name string, src []byte) (*code, error) {
 			c.decls = append(c.decls, body)
 			continue
 		}
-		kept, labels, input, output, blankLines := splitDoc(string(src[offset(doc.Pos()):offset(doc.End())]))
+		kept, labels, input, output, blankLines, pieceLine := splitDoc(string(src[offset(doc.Pos()):offset(doc.End())]))
 		if kept != "" {
 			start -= len(kept) + 1
 			body = kept + "\n" + body
 		}
 		c.decls = append(c.decls, body)
 		if len(labels) == 0 {
-			if len(input)+len(output)+len(blankLines) > 0 {
-				return nil, fmt.Errorf("%s: %s has input, output or blank lines but no label lines", name, declName(d))
+			if len(input)+len(output)+len(blankLines)+len(pieceLine) > 0 {
+				return nil, fmt.Errorf("%s: %s has input, output, blank or piece lines but no label lines", name, declName(d))
 			}
 			continue
 		}
@@ -140,6 +148,9 @@ func parseSource(name string, src []byte) (*code, error) {
 			if len(words(label)) == 0 {
 				return nil, fmt.Errorf("%s: %s has an empty label", name, ex.name)
 			}
+			if len(labelWords(label)) == 0 {
+				return nil, fmt.Errorf("%s: the label %q of %s has no word that votes; joining words such as \"the\" and text in quotes do not count", name, label, ex.name)
+			}
 			key := strings.Join(words(label), " ")
 			switch other, used := seenLabel[key]; {
 			case !used:
@@ -149,10 +160,27 @@ func parseSource(name string, src []byte) (*code, error) {
 				return nil, fmt.Errorf("%s: %s and %s share the label %q; a label can only point to one function", name, other, ex.name, label)
 			}
 		}
+		ex.learnCues(body)
+		if len(pieceLine) > 0 {
+			if len(pieceLine) != 1 || pieceLine[0] != "yes" {
+				return nil, fmt.Errorf("%s: %s: write the piece line as \"piece: yes\"", name, ex.name)
+			}
+			if len(ex.blanks) != 1 || !ex.blanks[0].text {
+				return nil, fmt.Errorf("%s: %s is a piece, so it needs exactly one blank, and that blank must be text in double quotes", name, ex.name)
+			}
+			ex.piece = true
+		}
 		c.examples = append(c.examples, ex)
 	}
-	if len(c.examples) < 2 {
-		return nil, fmt.Errorf("%s needs at least 2 functions with label lines, found %d", name, len(c.examples))
+	// Functions first, then pieces, each group in the order of the file.
+	sort.SliceStable(c.examples, func(a, b int) bool { return !c.examples[a].piece && c.examples[b].piece })
+	for _, ex := range c.examples {
+		if !ex.piece {
+			c.funcs++
+		}
+	}
+	if c.funcs < 2 {
+		return nil, fmt.Errorf("%s needs at least 2 functions with label lines, found %d", name, c.funcs)
 	}
 
 	// Work out what each declaration refers to: other declarations in the
@@ -223,8 +251,8 @@ func declName(d ast.Decl) string {
 }
 
 // splitDoc separates a comment into the lines to keep in programs and the
-// values of its label, input, output and blank lines.
-func splitDoc(doc string) (kept string, labels, input, output, blanks []string) {
+// values of its label, input, output, blank and piece lines.
+func splitDoc(doc string) (kept string, labels, input, output, blanks, piece []string) {
 	blank := func(line string) bool { return strings.TrimSpace(line) == "//" }
 	var lines []string
 	for _, line := range strings.Split(doc, "\n") {
@@ -239,6 +267,8 @@ func splitDoc(doc string) (kept string, labels, input, output, blanks []string) 
 			output = append(output, value)
 		case found && key == "blank":
 			blanks = append(blanks, value)
+		case found && key == "piece":
+			piece = append(piece, value)
 		case blank(line) && (len(lines) == 0 || blank(lines[len(lines)-1])):
 			// no blank comment lines at the start or twice in a row
 		default:
@@ -248,7 +278,7 @@ func splitDoc(doc string) (kept string, labels, input, output, blanks []string) 
 	for len(lines) > 0 && blank(lines[len(lines)-1]) {
 		lines = lines[:len(lines)-1]
 	}
-	return strings.Join(lines, "\n"), labels, input, output, blanks
+	return strings.Join(lines, "\n"), labels, input, output, blanks, piece
 }
 
 // sortedImports orders import lines by package path, as gofmt does.
@@ -262,28 +292,58 @@ func sortedImports(set map[string]bool) []string {
 	return lines
 }
 
-// program writes a complete Go program: the base main calling the given
-// example functions in order, followed by those functions and the helpers
-// they use.
+// step is one thing a program does: an example, and what goes into its
+// blanks.
+type step struct {
+	ex     int
+	values []string // new source text for each blank, "" to keep its own; nil to keep all
+}
+
+// program writes a complete Go program that does the given examples in
+// order, each as it is written in the examples file.
 func (c *code) program(steps []int) string { return c.filled(steps, nil) }
 
 // filled is program with blanks filled in. values[e] holds the new source
 // text for each blank of example e, with "" where the blank keeps its own.
 func (c *code) filled(steps []int, values map[int][]string) string {
-	isStep, others, imports := map[int]bool{}, map[int]bool{}, map[string]bool{}
+	list := make([]step, len(steps))
+	for i, e := range steps {
+		list[i] = step{e, values[e]}
+	}
+	return c.write(list)
+}
+
+// write writes a complete Go program. Its main does the steps in order: for
+// a function it has a call, and for a piece it has the piece's own lines.
+// After main come the functions it calls and the helpers anything uses. A
+// function that is called twice is written once, as its first step has it.
+func (c *code) write(steps []step) string {
+	called, others, imports := map[int]bool{}, map[int]bool{}, map[string]bool{}
+	source := map[int]string{}
 	var order []int
+	var body strings.Builder
 	for _, s := range steps {
-		if d := c.examples[s].decl; !isStep[d] {
-			isStep[d] = true
-			order = append(order, d)
+		ex := &c.examples[s.ex]
+		text := c.decls[ex.decl]
+		if s.values != nil {
+			text = ex.fillIn(text, s.values)
+		}
+		if ex.piece {
+			body.WriteString(pieceLines(text))
+		} else {
+			body.WriteString("\t" + ex.name + "()\n")
+			if !called[ex.decl] {
+				called[ex.decl], source[ex.decl] = true, text
+				order = append(order, ex.decl)
+			}
+		}
+		for _, line := range ex.imports {
+			imports[line] = true
 		}
 	}
 	for _, s := range steps {
-		for _, d := range c.examples[s].needs {
-			others[d] = !isStep[d]
-		}
-		for _, line := range c.examples[s].imports {
-			imports[line] = true
+		for _, d := range c.examples[s.ex].needs {
+			others[d] = !called[d]
 		}
 	}
 	for d := range c.decls {
@@ -301,22 +361,26 @@ func (c *code) filled(steps []int, values map[int][]string) string {
 	default:
 		b.WriteString("import (\n\t" + strings.Join(lines, "\n\t") + "\n)\n\n")
 	}
-	b.WriteString("func main() {\n")
-	for _, s := range steps {
-		b.WriteString("\t" + c.examples[s].name + "()\n")
-	}
-	b.WriteString("}\n")
-	changed := map[int]string{}
-	for e, v := range values {
-		ex := &c.examples[e]
-		changed[ex.decl] = ex.fillIn(c.decls[ex.decl], v)
-	}
+	b.WriteString("func main() {\n" + body.String() + "}\n")
 	for _, d := range order {
-		source, ok := changed[d]
+		text, ok := source[d]
 		if !ok {
-			source = c.decls[d]
+			text = c.decls[d]
 		}
-		b.WriteString("\n" + source + "\n")
+		b.WriteString("\n" + text + "\n")
 	}
 	return b.String()
+}
+
+// pieceLines returns the lines inside a piece's function, ready for main.
+func pieceLines(source string) string {
+	lines := strings.Split(source, "\n")
+	first := 0
+	for first < len(lines) && !strings.HasPrefix(lines[first], "func ") {
+		first++
+	}
+	if first+2 > len(lines)-1 {
+		return ""
+	}
+	return strings.Join(lines[first+1:len(lines)-1], "\n") + "\n"
 }

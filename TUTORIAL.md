@@ -232,4 +232,4 @@ A team that already works in an orderly way can treat this model like any other 
 ## Where next
 
 - [README.md](README.md) is the reference for every command and file.
-- [code-training](code-training/README.md) applies the same idea to code: a model that writes small Go programs from labeled example functions. It also knows word forms ("counting" counts as "count") and can put a number from the request into the program. Its [tutorial](code-training/TUTORIAL.md) explains how full-size models learn to write code, and how they differ from this one.
+- [code-training](code-training/README.md) applies the same idea to code: a model that writes small Go programs from labeled example functions. It also knows word forms ("counting" counts as "count"), can put a number from the request into the program, and can write a new program from texts in quotes. Its [tutorial](code-training/TUTORIAL.md) explains how full-size models learn to write code, and how they differ from this one.

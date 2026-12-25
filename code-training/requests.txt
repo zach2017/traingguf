@@ -67,3 +67,38 @@ convertCelsius	converts temperatures to fahrenheit
 convertCelsius	changing celsius degrees into fahrenheit
 echoUntilQuit	repeats each line I enter
 echoUntilQuit	echoing my typing until I quit
+
+# Added with the joining words. Requests wrapped in small words, the way
+# people really ask. The first one is the request that used to fail.
+addTwoNumbers	a calculator that adds
+addTwoNumbers	please make me a program that adds two numbers
+addTwoNumbers	I want a tool for adding numbers
+sayHello	can you write a program that says hello
+sayHello	I need a little program to show a greeting
+countUp	make a program that counts to ten for me
+countUp	I would like it to count from 1 to 10
+printTriangle	could you draw me a triangle with stars
+printTriangle	a program that prints a pyramid
+showDateAndTime	can you tell me what the time is
+showDateAndTime	a program that shows the date
+greetByName	a program that asks for my name and greets me
+greetByName	I want it to ask who I am and say hello to me
+printTimesTable	a program that prints the times table for a number
+printTimesTable	please show me a multiplication table
+checkEvenOrOdd	a program that tells me if a number is even
+checkEvenOrOdd	I want to know whether the number is odd
+reverseText	a program that reverses a word for me
+reverseText	can you print the text backwards
+countWords	a program that counts the words in a sentence
+countWords	tell me how many words I typed
+convertCelsius	a program to convert celsius into fahrenheit
+convertCelsius	I need a temperature converter
+echoUntilQuit	a program that repeats what I type
+echoUntilQuit	keep echoing my lines until I quit
+printTimesTable	the times table
+showDateAndTime	the time
+countWords	word count of a sentence
+countUp	count up the numbers
+countWords	count the words
+reverseText	show the word in reverse
+sayHello	hello world program

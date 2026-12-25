@@ -4,7 +4,9 @@ package main
 // run with the example's input lines, and its output is compared with the
 // example's output lines. A function with blanks is also compiled and run
 // with every number at its smallest and at its largest, and with awkward
-// text, so a filled-in program is not a leap of faith.
+// text, so a filled-in program is not a leap of faith. The pieces are also
+// run together in one main, each of them twice, because that is how the
+// writer uses them.
 
 import (
 	"context"
@@ -55,6 +57,20 @@ func (c *code) verify(log io.Writer) error {
 			files[filepath.Join(edge, "main.go")] = c.filled([]int{i}, map[int][]string{i: values})
 		}
 	}
+	// All the pieces in one main, twice over, with awkward text.
+	together := try{ex: -1, name: "p00_piecesTogether"}
+	var typed []string
+	if c.funcs < len(c.examples) {
+		var steps []step
+		for round := 0; round < 2; round++ {
+			for e := c.funcs; e < len(c.examples); e++ {
+				steps = append(steps, step{e, c.examples[e].edgeValues()[round]})
+				typed = append(typed, c.examples[e].input...)
+			}
+		}
+		tries = append(tries, together)
+		files[filepath.Join(together.name, "main.go")] = c.write(steps)
+	}
 	bin := filepath.Join(dir, "bin")
 	if err := os.Mkdir(bin, 0o755); err != nil {
 		return err
@@ -75,13 +91,20 @@ func (c *code) verify(log io.Writer) error {
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOFLAGS=", "GOWORK=off")
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("a program does not compile:\n%s\nTo see the line in the examples file, run: go vet ./examples", readable(string(out)))
+			hint := ""
+			if strings.Contains(string(out), together.name) {
+				hint = "\nThe pieces must work together in one main, each of them twice. A piece that makes a variable with := cannot run twice; set a variable declared outside it with = instead."
+			}
+			return fmt.Errorf("a program does not compile:\n%s%s\nTo see the line in the examples file, run: go vet ./examples", readable(string(out)), hint)
 		}
 	}
 
 	fmt.Fprintf(log, "checking %d programs: running each with its input...\n", len(tries))
 	for _, t := range tries {
-		ex := c.examples[t.ex]
+		ex := example{name: "the pieces together in one main", input: typed}
+		if t.ex >= 0 {
+			ex = c.examples[t.ex]
+		}
 		exe := filepath.Join(bin, t.name)
 		if runtime.GOOS == "windows" {
 			exe += ".exe"
@@ -106,7 +129,7 @@ func (c *code) verify(log io.Writer) error {
 			return fmt.Errorf("%s was still running after %v; check for a loop that never ends", who, checkTimeout)
 		case err != nil:
 			return fmt.Errorf("%s stopped with an error (%v). It printed:\n%s", who, err, tail(printed))
-		case t.values != nil:
+		case t.values != nil || t.ex < 0:
 			continue // the output lines describe the example as written
 		}
 		typed, rest := "with nothing typed in", printed
