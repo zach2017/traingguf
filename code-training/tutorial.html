@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How LLMs learn to write code</title>
+<script>
+const root=document.documentElement,key="llm-guide-theme";
+let preference;try{preference=localStorage.getItem(key)}catch{}
+root.classList.toggle('dark',preference?preference==='dark':matchMedia('(prefers-color-scheme:dark)').matches)
+</script><style>*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}h1,h2,h3,strong{font-weight:700;--tw-text-opacity:1;color:rgb(2 6 23/var(--tw-text-opacity,1))}h1:is(.dark *),h2:is(.dark *),h3:is(.dark *),strong:is(.dark *){--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}h1{margin-bottom:1.5rem;font-size:2.25rem;line-height:2.5rem;letter-spacing:-.025em}@media (min-width:640px){h1{font-size:3rem;line-height:1}}@media (min-width:1024px){h1{font-size:3.75rem;line-height:1}}h1{line-height:1.08;text-wrap:balance}h2{margin-top:2.5rem;scroll-margin-top:4rem;border-top-width:1px;--tw-border-opacity:1;border-color:rgb(226 232 240/var(--tw-border-opacity,1));padding-top:1.75rem;font-size:1.5rem;line-height:2rem;letter-spacing:-.025em}h2:is(.dark *){--tw-border-opacity:1;border-color:rgb(51 65 85/var(--tw-border-opacity,1))}@media (min-width:640px){h2{font-size:1.875rem;line-height:2.25rem}}h3{margin-top:2rem;font-size:1.25rem;line-height:1.75rem;letter-spacing:-.025em}ol,p,ul{margin-top:1rem;margin-bottom:1rem}h1+p{font-size:1.125rem;line-height:1.75rem;line-height:1.625;--tw-text-opacity:1;color:rgb(71 85 105/var(--tw-text-opacity,1))}h1+p:is(.dark *){--tw-text-opacity:1;color:rgb(203 213 225/var(--tw-text-opacity,1))}@media (min-width:640px){h1+p{font-size:1.25rem;line-height:1.75rem}}ol>:not([hidden])~:not([hidden]),ul>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}ol,ul{padding-left:1.5rem}ol ::marker,ul ::marker{color:#2563eb}ol::marker,ul::marker{color:#2563eb}ol :is(.dark *)::marker,ul :is(.dark *)::marker{color:#60a5fa}ol:is(.dark *)::marker,ul:is(.dark *)::marker{color:#60a5fa}ol{list-style-type:decimal}ol ::marker{font-weight:600}ol::marker{font-weight:600}ul{list-style-type:disc}article a{--tw-text-opacity:1;color:rgb(29 78 216/var(--tw-text-opacity,1));text-decoration-line:underline;text-underline-offset:4px}article a:is(.dark *){--tw-text-opacity:1;color:rgb(147 197 253/var(--tw-text-opacity,1))}code{border-radius:.25rem;--tw-bg-opacity:1;background-color:rgb(239 246 255/var(--tw-bg-opacity,1));padding:.125rem .25rem;font-size:.9em;--tw-text-opacity:1;color:rgb(30 58 138/var(--tw-text-opacity,1))}code:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 41 59/var(--tw-bg-opacity,1));--tw-text-opacity:1;color:rgb(191 219 254/var(--tw-text-opacity,1))}.scroll{margin-top:1.5rem;margin-bottom:1.5rem;overflow-x:auto;border-radius:.5rem;border-width:1px;--tw-border-opacity:1;border-color:rgb(226 232 240/var(--tw-border-opacity,1))}.scroll:is(.dark *){--tw-border-opacity:1;border-color:rgb(51 65 85/var(--tw-border-opacity,1))}table{width:100%;text-align:left;font-size:.875rem;line-height:1.25rem}@media (min-width:640px){table{font-size:1rem;line-height:1.5rem}}td,th{min-width:9rem;padding:.75rem;vertical-align:top}th{--tw-bg-opacity:1;background-color:rgb(23 37 84/var(--tw-bg-opacity,1));--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}th:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 58 138/var(--tw-bg-opacity,1))}tbody tr:nth-child(2n){--tw-bg-opacity:1;background-color:rgb(248 250 252/var(--tw-bg-opacity,1))}tbody tr:nth-child(2n):is(.dark *){--tw-bg-opacity:1;background-color:rgb(15 23 42/var(--tw-bg-opacity,1))}nav a{display:block;border-left-width:2px;--tw-border-opacity:1;border-color:rgb(226 232 240/var(--tw-border-opacity,1));padding:.5rem .75rem;font-size:.875rem;line-height:1.25rem}nav a:hover{--tw-bg-opacity:1;background-color:rgb(241 245 249/var(--tw-bg-opacity,1))}nav a:is(.dark *){--tw-border-opacity:1;border-color:rgb(51 65 85/var(--tw-border-opacity,1))}nav a:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 41 59/var(--tw-bg-opacity,1))}nav a[aria-current]{--tw-border-opacity:1;border-color:rgb(37 99 235/var(--tw-border-opacity,1));--tw-bg-opacity:1;background-color:rgb(239 246 255/var(--tw-bg-opacity,1));font-weight:600;--tw-text-opacity:1;color:rgb(29 78 216/var(--tw-text-opacity,1))}nav a[aria-current]:is(.dark *){--tw-border-opacity:1;border-color:rgb(96 165 250/var(--tw-border-opacity,1));--tw-bg-opacity:1;background-color:rgb(23 37 84/var(--tw-bg-opacity,1));--tw-text-opacity:1;color:rgb(191 219 254/var(--tw-text-opacity,1))}button{height:2.5rem;border-radius:.5rem;--tw-bg-opacity:1;background-color:rgb(241 245 249/var(--tw-bg-opacity,1));padding-left:.75rem;padding-right:.75rem;font-size:.875rem;line-height:1.25rem;font-weight:600}button:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240/var(--tw-bg-opacity,1))}button:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 41 59/var(--tw-bg-opacity,1))}button:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(51 65 85/var(--tw-bg-opacity,1))}.fixed{position:fixed}.absolute{position:absolute}.sticky{position:sticky}.inset-x-0{left:0;right:0}.bottom-0{bottom:0}.top-0{top:0}.top-16{top:4rem}.z-10{z-index:10}.z-20{z-index:20}.mx-auto{margin-left:auto;margin-right:auto}.mb-4{margin-bottom:1rem}.mr-auto{margin-right:auto}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.contents{display:contents}.hidden{display:none}.h-0\.5{height:.125rem}.h-16{height:4rem}.max-h-\[75dvh\]{max-height:75dvh}.min-w-0{min-width:0}.max-w-7xl{max-width:80rem}.max-w-\[50rem\]{max-width:50rem}.resize{resize:both}.items-center{align-items:center}.gap-16{gap:4rem}.gap-2{gap:.5rem}.gap-3{gap:.75rem}.overflow-y-auto{overflow-y:auto}.rounded-lg{border-radius:.5rem}.border-b{border-bottom-width:1px}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240/var(--tw-border-opacity,1))}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235/var(--tw-bg-opacity,1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.p-2{padding:.5rem}.p-5{padding:1.25rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-8{padding-top:2rem;padding-bottom:2rem}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.uppercase{text-transform:uppercase}.leading-7{line-height:1.75rem}.tracking-widest{letter-spacing:.1em}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216/var(--tw-text-opacity,1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.\[overflow-wrap\:anywhere\]{overflow-wrap:anywhere}@media print{header,nav{display:none!important}.scroll{overflow:visible}td,th{min-width:0;padding:5px;color:#000}tr{-moz-column-break-inside:avoid;break-inside:avoid}}.dark\:block:is(.dark *){display:block}.dark\:inline:is(.dark *){display:inline}.dark\:hidden:is(.dark *){display:none}.dark\:border-slate-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(30 41 59/var(--tw-border-opacity,1))}.dark\:bg-blue-400:is(.dark *){--tw-bg-opacity:1;background-color:rgb(96 165 250/var(--tw-bg-opacity,1))}.dark\:bg-slate-950:is(.dark *){--tw-bg-opacity:1;background-color:rgb(2 6 23/var(--tw-bg-opacity,1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(147 197 253/var(--tw-text-opacity,1))}.dark\:text-slate-200:is(.dark *){--tw-text-opacity:1;color:rgb(226 232 240/var(--tw-text-opacity,1))}@media (min-width:640px){.sm\:inline{display:inline}.sm\:px-8{padding-left:2rem;padding-right:2rem}.sm\:py-12{padding-top:3rem;padding-bottom:3rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:leading-8{line-height:2rem}}@media (min-width:1024px){.lg\:sticky{position:sticky}.lg\:top-24{top:6rem}.lg\:block{display:block}.lg\:grid{display:grid}.lg\:hidden{display:none}.lg\:max-h-\[calc\(100dvh-7rem\)\]{max-height:calc(100dvh - 7rem)}.lg\:grid-cols-\[260px_minmax\(0\2c 1fr\)\]{grid-template-columns:260px minmax(0,1fr)}.lg\:self-start{align-self:flex-start}.lg\:p-0{padding:0}.lg\:shadow-none{--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}}</style></head>
+<body class="bg-white text-slate-800 dark:bg-slate-950 dark:text-slate-200">
+<header class="sticky top-0 z-20 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+<div class="mx-auto max-w-7xl flex items-center h-16 gap-2 px-4 sm:px-8">
+<a href="#" class="inline-flex items-center gap-3 font-bold mr-auto"><span class="rounded-lg bg-blue-600 text-white font-mono text-lg p-2">&lt;/&gt;</span><span class="hidden sm:inline">Code tutorial</span></a>
+<button id="contents" class="lg:hidden" aria-controls="sections" aria-expanded="false">Contents ▾</button>
+<button id="theme" class="flex gap-2 items-center" aria-label="Dark mode" aria-pressed="false">
+<svg class="dark:hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a8 8 0 0 0 10 10Z"/></svg>
+<svg class="hidden dark:block" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+<span class="dark:hidden">Dark</span><span class="hidden dark:inline">Light</span></button></div>
+<div id="progress" class="absolute bottom-0 h-0.5 bg-blue-600 dark:bg-blue-400"></div></header>
+<main class="mx-auto max-w-7xl px-5 sm:px-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] gap-16 py-8 sm:py-12">
+<nav id="sections" aria-label="Contents" class="hidden lg:block fixed inset-x-0 top-16 z-10 max-h-[75dvh] shadow-xl p-5 bg-white dark:bg-slate-950 overflow-y-auto lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:p-0 lg:shadow-none">
+<div class="mb-4 text-xs font-bold tracking-widest uppercase text-blue-700 dark:text-blue-300">On this page</div><a href="#the-short-version">The short version</a><a href="#this-folder-next-to-a-full-size-model">This folder next to a full-size model</a><a href="#a-chooser-and-a-writer">A chooser and a writer</a><a href="#step-1-collect-a-lot-of-code">Step 1: Collect a lot of code</a><a href="#step-2-cut-the-code-into-tokens">Step 2: Cut the code into tokens</a><a href="#step-3-predict-the-next-token-over-and-over">Step 3: Predict the next token, over and over</a><a href="#step-4-fill-in-the-middle">Step 4: Fill in the middle</a><a href="#step-5-teach-it-to-follow-requests">Step 5: Teach it to follow requests</a><a href="#step-6-learn-from-running-the-code">Step 6: Learn from running the code</a><a href="#step-7-measure-with-tests-it-has-not-seen">Step 7: Measure with tests it has not seen</a><a href="#step-8-adapt-a-model-instead-of-starting-over">Step 8: Adapt a model instead of starting over</a><a href="#so-how-does-a-model-learn-to-code">So how does a model "learn to code"?</a><a href="#what-to-borrow-for-your-own-examples">What to borrow for your own examples</a><a href="#where-to-go-from-here">Where to go from here</a><a href="#sources">Sources</a></nav>
+<article class="min-w-0 max-w-[50rem] mx-auto leading-7 sm:text-lg sm:leading-8 [overflow-wrap:anywhere]"><h1 id="how-llms-learn-to-write-code">How LLMs learn to write code</h1>
+<p>The model in this folder picks one of 12 functions. The models behind coding assistants write code nobody showed them. This tutorial explains how they get there, in plain steps, and what you can borrow for your own examples.</p>
+<p>Makers of the newest models do not publish every detail of their training. Everything below comes from published research. The links are in <a href="#sources">Sources</a>.</p>
+<h2 id="the-short-version">The short version</h2>
+<ol type="1">
+<li>A code model reads a huge amount of code and learns to predict what comes next.</li>
+<li>It is then shown pairs of a request and the code that answers it, so it learns to follow requests.</li>
+<li>It can also learn from running code, because a test can say whether an answer worked.</li>
+<li>It is measured by running its answers against tests it has never seen.</li>
+</ol>
+<p>Your labeled functions are a small version of steps 2 and 4. The <code>input:</code> and <code>output:</code> checks are a small version of step 3.</p>
+<h2 id="this-folder-next-to-a-full-size-model">This folder next to a full-size model</h2>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>This folder</th>
+<th>A full-size code model</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Learns from</td>
+<td>12 functions and 3 pieces, with 69 labels</td>
+<td>Terabytes of public code</td>
+</tr>
+<tr class="even">
+<td>What it learns</td>
+<td>Which words point to which function</td>
+<td>Which piece of code tends to come next, anywhere</td>
+</tr>
+<tr class="odd">
+<td>What it produces</td>
+<td>One of your functions with its blanks filled in, or a few of your pieces joined in a new order</td>
+<td>New code, one small piece at a time</td>
+</tr>
+<tr class="even">
+<td>Can write something new</td>
+<td>No</td>
+<td>Yes, and it can be wrong</td>
+</tr>
+<tr class="odd">
+<td>How you know it works</td>
+<td>Every program is compiled and run during training</td>
+<td>Tests on problems kept out of training</td>
+</tr>
+<tr class="even">
+<td>What it needs</td>
+<td>Any CPU, a few seconds</td>
+<td>Far more computing power than one machine</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="a-chooser-and-a-writer">A chooser and a writer</h2>
+<p>The model in this folder and a model such as Claude or Gemini are saved in the same kind of file, and both learn with the same loop: guess, check, adjust. Inside they are different machines.</p>
+<p>This one is a <strong>chooser</strong>. The words of a request vote for one of 12 finished functions.</p>
+<p>A big model is a <strong>writer</strong>. It predicts one token, adds it to the text, and predicts the next, until the answer is done.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>This folder</th>
+<th>A big model</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Numbers it learned</td>
+<td>1,098: one for each pair of 86 word families and 12 functions, and of 22 word families and 3 pieces</td>
+<td>Billions. StarCoderBase, a published code model, has 15.5 billion (<a href="https://arxiv.org/abs/2305.06161">Li et al., 2023</a>). Makers of the newest models do not publish theirs.</td>
+</tr>
+<tr class="even">
+<td>Layers</td>
+<td>One, with most of its parts set to fixed numbers by the Go program</td>
+<td>Many, and every one is learned</td>
+</tr>
+<tr class="odd">
+<td>Attention</td>
+<td>Fixed. Every word of the request counts the same.</td>
+<td>Learned. Each token works out which earlier tokens matter to it (<a href="https://arxiv.org/abs/1706.03762">Vaswani et al., 2017</a>).</td>
+</tr>
+<tr class="even">
+<td>Word order</td>
+<td>Ignored when choosing a function. Used in two small places: the word in front of a number, and the words around a text in quotes.</td>
+<td>Used everywhere</td>
+</tr>
+<tr class="odd">
+<td>Tokens</td>
+<td>A whole word in, a whole program out</td>
+<td>Small pieces of words, in and out (<a href="https://arxiv.org/abs/1508.07909">Sennrich et al., 2015</a>)</td>
+</tr>
+<tr class="even">
+<td>A word it never saw</td>
+<td>Counts as zero</td>
+<td>Is cut into pieces it has seen</td>
+</tr>
+<tr class="odd">
+<td>How it goes wrong</td>
+<td>It picks the wrong function</td>
+<td>It can write code that looks right and is not</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="how-the-training-differs">How the training differs</h3>
+<p><strong>This folder has one short stage.</strong> The model learns from 69 labels that you wrote. Only the two tables of points are adjusted, one for the functions and one for the pieces: 200 rounds, well under a second. The rest of the model file is filled in by the Go program with fixed numbers, and none of that is learned. Running each program is a gate: a failure stops training, but it teaches the model nothing.</p>
+<p><strong>A big model has several stages.</strong> They are steps 3, 5, 6 and 7 below.</p>
+<ol type="1">
+<li><em>Read and predict</em> (step 3). Nobody labels the data. The next token in the text is the answer key, and every number in the model is adjusted.</li>
+<li><em>Follow requests</em> (step 5). Training on pairs of a request and a good answer. This is the stage most like your label lines.</li>
+<li><em>Learn from feedback</em> (step 6). Answers are scored, and the model is adjusted toward what scored well. In this folder a failed run only blocks a bad example. There the score steers the learning.</li>
+<li><em>Measure</em> (step 7). Tests on problems kept out of training. Your version is <code>requests.txt</code>.</li>
+</ol>
+<h3 id="what-word-families-and-blanks-borrow">What word families and blanks borrow</h3>
+<p>This folder closes three gaps with rules you can read. A big model closes the same gaps with numbers it learned.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Gap</th>
+<th>A big model</th>
+<th>This folder</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Word forms: "counting" and "count"</td>
+<td>Words are cut into smaller pieces, so a rare or new word is still made of pieces the model knows (<a href="https://arxiv.org/abs/1508.07909">Sennrich et al., 2015</a>)</td>
+<td>Spelling rules add counts, counted and counting to every label word</td>
+</tr>
+<tr class="even">
+<td>Words that mean the same: "flip" and "reverse"</td>
+<td>Each word becomes a list of numbers, and training moves words that are used alike close together (<a href="https://arxiv.org/abs/1301.3781">Mikolov et al., 2013</a>)</td>
+<td>A line in <code>examples/families.txt</code>, written by hand</td>
+</tr>
+<tr class="odd">
+<td>Details: the 20 in "count to 20"</td>
+<td>Attention lets each position look at every other one (<a href="https://arxiv.org/abs/1706.03762">Vaswani et al., 2017</a>), so the model can carry the 20 from the request into the code it writes</td>
+<td>A <code>blank:</code> line. Ordinary code copies the 20 in after the model has chosen</td>
+</tr>
+</tbody>
+</table></div>
+<p>The rules cover the cases you list and nothing else. They are also exact: you can read why "flipping" matched. What a big model learns covers far more, and it can still be wrong.</p>
+<h3 id="word-order-and-a-first-small-writer">Word order, and a first small writer</h3>
+<p>Two more gaps, closed in the same spirit.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Gap</th>
+<th>A big model</th>
+<th>This folder</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Word order: "count to 20 from 5"</td>
+<td>Every token knows its position, and attention uses it (<a href="https://arxiv.org/abs/1706.03762">Vaswani et al., 2017</a>)</td>
+<td>The labels show which word stands in front of each number: "from 1", "to 10". A number in a request goes where the same word points.</td>
+</tr>
+<tr class="even">
+<td>Writing something that was not stored</td>
+<td>It writes every answer token by token</td>
+<td>Pieces: tiny examples with one blank for text. For each text in quotes, one piece is written into <code>main</code>, in the order of the request. A second small vote, on the words around each text, chooses the piece.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The pieces make this folder a writer in the smallest possible way. It can produce a program nobody stored, such as five questions followed by three lines of text. It still cannot produce a line of code that is not one of your pieces.</p>
+<p><strong>Word pairs were tried in the vote and left out.</strong> Counting pairs of neighbouring words is the usual first step toward word order. On the 96 test requests, which single words all get right, it broke one or two. The 53 labels of the functions hold 143 different pairs, and 129 of them appear once, so there is too little to learn from. A big model sees every pair, and every longer run of words, a great many times. The same test showed what does help at this size: leaving the small joining words, such as "a" and "the", out of the vote.</p>
+<p><strong>Why the blank is filled outside the model.</strong> The whole answer of this model is one token, a stored program. It can choose which one, but it cannot change what is inside. Copying a number into the answer means writing the answer piece by piece, which is what a writer does. So in Ollama and llama.cpp, which run the model file and nothing else, "count to 20" gives the counting function with its own numbers. The <code>run</code> script fills the blank.</p>
+<h2 id="step-1-collect-a-lot-of-code">Step 1: Collect a lot of code</h2>
+<p>Code models learn from public source code. Codex was a general language model trained further on public code from GitHub, and a version of it powered GitHub Copilot (<a href="https://arxiv.org/abs/2107.03374">Chen et al., 2021</a>).</p>
+<p>Later projects published their data. The Stack is an open dataset of 3.1 TB of permissively licensed source code in 30 programming languages. Developers can check whether their code is in it and ask for it to be removed (<a href="https://arxiv.org/abs/2211.15533">Kocetkov et al., 2022</a>).</p>
+<p>Cleaning the data matters as much as collecting it:</p>
+<ul>
+<li><strong>Remove copies.</strong> The Stack's authors found that removing near-duplicate files clearly improved the models trained on it (<a href="https://arxiv.org/abs/2211.15533">Kocetkov et al., 2022</a>).</li>
+<li><strong>Remove personal data.</strong> The StarCoder team built a step that redacts personal information before training (<a href="https://arxiv.org/abs/2305.06161">Li et al., 2023</a>).</li>
+</ul>
+<p><strong>Your version:</strong> one label points to one function, and nothing private goes into <code>functions.go</code>.</p>
+<h2 id="step-2-cut-the-code-into-tokens">Step 2: Cut the code into tokens</h2>
+<p>A model does not see letters or lines. The text is cut into tokens: short pieces such as <code>func</code>, <code>Print</code>, <code>(</code> or part of a longer name. Each token becomes a number.</p>
+<p><strong>Your version:</strong> much simpler. A token is a whole word: every spelling of every word family is one token. The answer is one token too, and it holds a whole program.</p>
+<h2 id="step-3-predict-the-next-token-over-and-over">Step 3: Predict the next token, over and over</h2>
+<p>This is where most of the learning happens. The model is shown code with the end hidden and asked for the next token. It is corrected, and the process repeats an enormous number of times. Nobody has to label anything, because the code itself is the answer key.</p>
+<p>Two published examples show the scale:</p>
+<ul>
+<li><strong>StarCoderBase</strong> has 15.5 billion parameters and was trained on 1 trillion tokens from more than 80 programming languages, plus GitHub issues, commits and notebooks (<a href="https://arxiv.org/abs/2305.06161">Li et al., 2023</a>).</li>
+<li><strong>Code Llama</strong> did not start from nothing. It began as Llama 2, which had already learned from general text and code, and was then trained on 500 billion tokens of mostly code, or 1 trillion for the largest version (<a href="https://arxiv.org/pdf/2308.12950">Rozière et al., 2023</a>).</li>
+</ul>
+<p>Nobody gives the model rules for Go or Python. It picks up syntax, common library calls and naming habits because they help it guess the next token.</p>
+<h2 id="step-4-fill-in-the-middle">Step 4: Fill in the middle</h2>
+<p>In an editor, you usually want code inserted between what is already above and below the cursor. Models learn this with a simple change to the data: take a file, cut a piece out of the middle, and move it to the end. The model then learns to write the missing piece after seeing both sides. This does not hurt its normal left-to-right writing (<a href="https://arxiv.org/abs/2207.14255v1">Bavarian et al., 2022</a>).</p>
+<p>StarCoder and the smaller Code Llama models were trained this way (<a href="https://arxiv.org/abs/2305.06161">Li et al., 2023</a>; <a href="https://arxiv.org/pdf/2308.12950">Rozière et al., 2023</a>).</p>
+<h2 id="step-5-teach-it-to-follow-requests">Step 5: Teach it to follow requests</h2>
+<p>After step 3 a model continues code. It does not yet answer "write a function that...". For that it is trained further on pairs: a request, and the code that answers it. Code Llama has separate "Instruct" versions made this way (<a href="https://arxiv.org/pdf/2308.12950">Rozière et al., 2023</a>).</p>
+<p>The pairs come from several places:</p>
+<ul>
+<li><strong>People</strong> write or collect them.</li>
+<li><strong>Another model</strong> writes them. Code Alpaca is about 20,000 pairs that a model generated from 21 starting tasks (<a href="https://arxiv.org/abs/2312.02120">Wei et al., 2023</a>).</li>
+<li><strong>Another model, inspired by real code.</strong> For Magicoder, a model was shown random snippets of open-source code and asked to invent a realistic problem and solution from each. That gave 75,000 pairs. The aim was pairs that are more varied and realistic than a model invents on its own (<a href="https://arxiv.org/abs/2312.02120">Wei et al., 2023</a>).</li>
+</ul>
+<p><strong>Your version:</strong> this is the step <code>functions.go</code> copies. A label is the request. The function is the answer.</p>
+<h2 id="step-6-learn-from-running-the-code">Step 6: Learn from running the code</h2>
+<p>Code has something ordinary writing lacks: you can run it and see whether it works.</p>
+<p><strong>At answer time.</strong> AlphaCode wrote a very large number of candidate programs for each problem, filtered them by how they behaved when run, and grouped the rest. It reached about the level of the median competitor in programming contests (<a href="https://arxiv.org/abs/2203.07814v1">Li et al., 2022</a>).</p>
+<p><strong>At training time.</strong> In reinforcement learning the model tries, gets a score, and is adjusted toward what scored well. For code, the score has usually come from running the result. SWE-RL used a cheaper score: how close the model's fix is to the real fix that developers merged, learned from the history of open-source projects. Its 70-billion-parameter model solved 41.0% of SWE-bench Verified, a set of real GitHub issues checked by people (<a href="https://arxiv.org/abs/2502.18449">Wei et al., 2025</a>).</p>
+<p><strong>Your version:</strong> the <code>input:</code> and <code>output:</code> lines. No function gets into the model unless its program ran and printed the right thing.</p>
+<h2 id="step-7-measure-with-tests-it-has-not-seen">Step 7: Measure with tests it has not seen</h2>
+<p>A model can look good by repeating what it saw in training. So it is judged by running its code on problems kept out of training.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>Benchmark</th>
+<th>What it contains</th>
+<th>How an answer is judged</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>HumanEval</td>
+<td>164 programming problems written by hand, because the model had already seen much of GitHub (<a href="https://arxiv.org/abs/2107.03374">Chen et al., 2021</a>)</td>
+<td>Unit tests</td>
+</tr>
+<tr class="even">
+<td>MBPP</td>
+<td>974 short Python tasks for entry-level programmers, each with three tests (<a href="https://arxiv.org/abs/2108.07732">Austin et al., 2021</a>)</td>
+<td>The three tests</td>
+</tr>
+<tr class="odd">
+<td>SWE-bench</td>
+<td>2,294 real issues from 12 Python projects on GitHub (<a href="https://arxiv.org/abs/2310.06770">Jimenez et al., 2023</a>)</td>
+<td>The project's own tests must pass after the model's change</td>
+</tr>
+</tbody>
+</table></div>
+<p>Early scores were low. The first Codex solved 28.8% of HumanEval with one attempt per problem (<a href="https://arxiv.org/abs/2107.03374">Chen et al., 2021</a>). When SWE-bench came out, the best model solved 1.96% of it (<a href="https://arxiv.org/abs/2310.06770">Jimenez et al., 2023</a>). Scores have risen a great deal since. The way of checking has stayed the same: run the code.</p>
+<p><strong>Your version:</strong> <code>requests.txt</code>. It holds requests that are not labels, and <code>train</code> prints how many get the right function.</p>
+<h2 id="step-8-adapt-a-model-instead-of-starting-over">Step 8: Adapt a model instead of starting over</h2>
+<p>Few teams train a model from nothing. They take an existing one and adjust it for their task.</p>
+<p>LoRA made this cheap. The original model is frozen, and a small set of extra numbers is trained beside it. For GPT-3 this cut the numbers being trained by a factor of 10,000 and the graphics memory needed by a factor of 3 (<a href="https://arxiv.org/pdf/2106.09685">Hu et al., 2021</a>).</p>
+<p>The training data for this is the same kind of pairs as in step 5: a request and its answer.</p>
+<h2 id="so-how-does-a-model-learn-to-code">So how does a model "learn to code"?</h2>
+<p>It is never given the rules of a language. It is given examples and a score.</p>
+<ul>
+<li>From predicting the next token, it absorbs how code is usually written.</li>
+<li>From request and answer pairs, it learns to respond to what a person asks.</li>
+<li>From tests, it learns that code which runs correctly is what counts.</li>
+</ul>
+<p>That is also why it can be confidently wrong. It produces code that looks like working code. Only running it shows whether it is.</p>
+<h2 id="what-to-borrow-for-your-own-examples">What to borrow for your own examples</h2>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>What the big projects do</th>
+<th>What it looks like in this folder</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Remove duplicates</td>
+<td>One label, one function. Use <strong>Check the labels</strong> in <code>snippets.html</code>.</td>
+</tr>
+<tr class="even">
+<td>Pair each request with an answer</td>
+<td><code>label:</code> lines above each function</td>
+</tr>
+<tr class="odd">
+<td>Make the requests varied</td>
+<td>Say each label several ways</td>
+</tr>
+<tr class="even">
+<td>Let forms of a word share what they learned</td>
+<td>Word forms: the trainer adds counts, counted and counting to "count"</td>
+</tr>
+<tr class="odd">
+<td>Treat words with one meaning alike</td>
+<td><code>examples/families.txt</code></td>
+</tr>
+<tr class="even">
+<td>Use details from the request</td>
+<td><code>blank:</code> lines for numbers and quoted text</td>
+</tr>
+<tr class="odd">
+<td>Run the code before trusting it</td>
+<td><code>input:</code> and <code>output:</code> lines, checked on every <code>train</code></td>
+</tr>
+<tr class="even">
+<td>Test on unseen problems</td>
+<td><code>requests.txt</code>, never copied into the labels</td>
+</tr>
+<tr class="odd">
+<td>Keep private data out</td>
+<td>No names, keys or customer text in <code>functions.go</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="where-to-go-from-here">Where to go from here</h2>
+<p>Eight steps toward the big models, cheapest first. Steps 1 and 3 are built into this folder, with a small start on step 7. The first four keep every answer instant and exact.</p>
+<ol type="1">
+<li><strong>Word forms and families.</strong> Done. "counting" counts as "count", and "flip" as "reverse". Joining words do not vote. See <a href="README.md#word-families">README.md</a>.</li>
+<li><strong>Word pairs.</strong> Count "times table" or "not happy" as one thing in the vote. Tried and left out: see above. Worth trying again when you have a few hundred labels.</li>
+<li><strong>Blanks.</strong> Done. A number or quoted text from the request goes into the function, and the word in front of a number says where. See <a href="README.md#blanks-numbers-and-text-from-the-request">README.md</a>.</li>
+<li><strong>Splitting requests.</strong> Turn "ask my name, then count to ten" into two steps. The program can already put several functions into one <code>main</code>, and it already splits a request at its texts in quotes when it writes <a href="README.md#new-code-for-text-in-quotes">new code</a>.</li>
+<li><strong>Match by meaning.</strong> A small embedding model turns a sentence into a list of numbers that stands for its meaning. One widely used example, all-MiniLM-L6-v2, makes 384 numbers per sentence and has about 23 million numbers of its own (<a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2">model card</a>), which is small enough for a laptop CPU. You pick the function whose labels land closest to the request. "flip" then lands near "reverse" with no families file, and you still hand back tested code.</li>
+<li><strong>A small writer as a helper.</strong> When the chooser does not know, give the request to a local language model from ollama.com. Put your closest functions in its prompt so it writes in the same style. It will sometimes be wrong, so compile and run what it writes before anyone sees it.</li>
+<li><strong>A tiny writer of your own.</strong> The pieces are a first step: new programs from ready-made lines. The next step is a model with a few layers and real attention that writes the lines itself. It can be trained on a laptop, and it needs far more than 69 examples. <code>tutorial.html</code> in the folder above lists a course and a small program for this.</li>
+<li><strong>Learn from a big model.</strong> Have a big model write request and program pairs, the way the Magicoder pairs were made (<a href="https://arxiv.org/abs/2312.02120">Wei et al., 2023</a>). Keep only the pairs that pass your checks, and fine-tune a small open model on them. Twelve examples are far too few for this, and it usually needs a graphics card.</li>
+</ol>
+<p>Keep <code>requests.txt</code> as the measure at every step. If a bigger model does not beat the small one on your own requests, you do not need the bigger model.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://arxiv.org/abs/2107.03374">Chen et al., 2021</a>. Evaluating Large Language Models Trained on Code. Codex and HumanEval.</li>
+<li><a href="https://arxiv.org/abs/2211.15533">Kocetkov et al., 2022</a>. The Stack: 3 TB of permissively licensed source code.</li>
+<li><a href="https://arxiv.org/abs/2305.06161">Li et al., 2023</a>. StarCoder: may the source be with you!</li>
+<li><a href="https://arxiv.org/pdf/2308.12950">Rozière et al., 2023</a>. Code Llama: Open Foundation Models for Code.</li>
+<li><a href="https://arxiv.org/abs/2207.14255v1">Bavarian et al., 2022</a>. Efficient Training of Language Models to Fill in the Middle.</li>
+<li><a href="https://arxiv.org/abs/2312.02120">Wei et al., 2023</a>. Magicoder: Empowering Code Generation with OSS-Instruct. Also describes Code Alpaca.</li>
+<li><a href="https://arxiv.org/abs/2203.07814v1">Li et al., 2022</a>. Competition-Level Code Generation with AlphaCode.</li>
+<li><a href="https://arxiv.org/abs/2502.18449">Wei et al., 2025</a>. SWE-RL: Advancing LLM Reasoning via Reinforcement Learning on Open Software Evolution.</li>
+<li><a href="https://arxiv.org/abs/2108.07732">Austin et al., 2021</a>. Program Synthesis with Large Language Models. MBPP.</li>
+<li><a href="https://arxiv.org/abs/2310.06770">Jimenez et al., 2023</a>. SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</li>
+<li><a href="https://arxiv.org/pdf/2106.09685">Hu et al., 2021</a>. LoRA: Low-Rank Adaptation of Large Language Models.</li>
+<li><a href="https://arxiv.org/abs/1706.03762">Vaswani et al., 2017</a>. Attention Is All You Need. The transformer, the design behind today's language models.</li>
+<li><a href="https://arxiv.org/abs/1508.07909">Sennrich et al., 2015</a>. Neural Machine Translation of Rare Words with Subword Units. Cutting words into pieces.</li>
+<li><a href="https://arxiv.org/abs/1301.3781">Mikolov et al., 2013</a>. Efficient Estimation of Word Representations in Vector Space. Words as lists of numbers.</li>
+<li><a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2">all-MiniLM-L6-v2 model card</a>. A small sentence embedding model.</li>
+</ul>
+</article></main>
+<script>
+const toggle=document.querySelector('#theme'),menu=document.querySelector('#sections'),btn=document.querySelector('#contents');
+function sync(){toggle.setAttribute('aria-pressed',root.classList.contains('dark'))}
+sync();toggle.onclick=()=>{const dark=root.classList.toggle('dark');sync();try{localStorage.setItem(key,dark?'dark':'light')}catch{}};
+function show(open){menu.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',open)}
+btn.onclick=()=>show(menu.classList.contains('hidden'));
+document.addEventListener('click',e=>{if(!btn.contains(e.target)&&(!menu.contains(e.target)||e.target.closest('a')))show(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.classList.contains('hidden')){show(false);btn.focus()}});
+const headings=[...document.querySelectorAll('h2')],links=[...menu.querySelectorAll('a')],bar=document.querySelector('#progress');
+function update(){let current=-1;headings.forEach((h,i)=>{if(h.getBoundingClientRect().top<=110)current=i});links.forEach((a,i)=>{if(i===current)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});bar.style.width=100*scrollY/Math.max(1,root.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update()
+</script></body></html>
