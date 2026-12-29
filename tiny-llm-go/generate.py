@@ -92,6 +92,9 @@ def generate_gguf(
         cmd.append("-no-cnv")
 
     proc = subprocess.run(cmd, text=True, capture_output=True, timeout=60)
+    if proc.returncode != 0 and ("ggml_metal_init" in proc.stderr or "metal" in proc.stderr.lower()):
+        cpu_cmd = cmd + ["-ngl", "0", "--device", "none"]
+        proc = subprocess.run(cpu_cmd, text=True, capture_output=True, timeout=60)
     if proc.returncode != 0:
         raise RuntimeError(f"{binary} failed:\n{proc.stderr}")
     out = proc.stdout

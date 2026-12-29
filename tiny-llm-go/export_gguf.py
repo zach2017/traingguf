@@ -94,8 +94,6 @@ def export_llama_to_gguf(
                 ttype = gguf.TokenType.UNUSED
             elif sp.is_byte(tid):
                 ttype = gguf.TokenType.BYTE
-            elif sp.is_user_defined(tid):
-                ttype = gguf.TokenType.USER_DEFINED
             else:
                 ttype = gguf.TokenType.NORMAL
         else:
