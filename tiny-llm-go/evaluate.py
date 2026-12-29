@@ -46,7 +46,7 @@ def generate_with_loaded(model, tokenizer, prompt: str, max_new_tokens: int = 32
 
 
 def extract_main_body(code: str) -> str:
-    m = re.search(r"func main\(\)\s*\{(.*)\}", code, flags=re.S)
+    m = re.search(r"func main\(\)\s*\{(.*?)\n\}", code, flags=re.S)
     return m.group(1) if m else ""
 
 

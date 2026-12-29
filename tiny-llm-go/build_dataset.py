@@ -98,7 +98,10 @@ def assemble_program(
     main_body: Sequence[str],
     extra_imports: Sequence[str] = (),
 ) -> str:
-    """Assemble a complete, gofmt-clean `package main` Go program."""
+    """Assemble a complete, gofmt-clean `package main` Go program with `func main()`
+    first so variable bindings stay close to the prompt, followed by the input,
+    math, and output helper functions.
+    """
     used: List[GoFunc] = []
     seen = set()
     all_imports = list(extra_imports)
@@ -113,10 +116,10 @@ def assemble_program(
     imp_block = format_imports(all_imports)
     if imp_block:
         parts.append(imp_block)
-    for gf in used:
-        parts.append(gf.code + "\n\n")
     main_lines = "\n".join(f"\t{ln}" for ln in main_body)
     parts.append(f"func main() {{\n{main_lines}\n}}\n")
+    for gf in used:
+        parts.append("\n" + gf.code + "\n")
     return "".join(parts)
 
 
@@ -695,12 +698,13 @@ def make_function_examples(funcs_map: Dict[str, GoFunc]) -> Tuple[List[dict], Li
             f"write a go {cat} function {name} to {desc}",
             f"generate {cat} function: {desc}",
             f"create go {cat} function to {desc}",
+            f"write a go {cat} function to {desc}",
         ]
-        # Repeat canonical function prompts slightly so Tiny-LLM nails all 46 standalone functions
+        # Repeat canonical forms so standalone functions are well balanced (~25% of dataset)
         for p in train_prompts:
             train_recs.append(format_record(p, code, {"type": "function", "category": cat, "name": name}))
-        # Extra weight on exact name & desc forms
-        train_recs.append(format_record(f"{cat} function: {name}", code, {"type": "function", "category": cat, "name": name}))
+        for _ in range(3):
+            train_recs.append(format_record(f"{cat} function: {name}", code, {"type": "function", "category": cat, "name": name}))
         train_recs.append(format_record(f"write a go {cat} function to {desc}", code, {"type": "function", "category": cat, "name": name}))
 
         # Held-out phrasing for validation
@@ -747,7 +751,7 @@ def make_program_examples(funcs_map: Dict[str, GoFunc], rng: random.Random) -> T
                 }))
                 continue
 
-            # Multiple phrasings for training
+            # Clean, focused phrasings (structured + natural) for crisp 1-layer generalization
             alias_primary = spec.aliases[0]
             alias_alt = spec.aliases[var_idx % len(spec.aliases)]
 
@@ -755,12 +759,11 @@ def make_program_examples(funcs_map: Dict[str, GoFunc], rng: random.Random) -> T
                 f"program vars {vars_csv} math {spec.op_key}",
                 f"go program with vars {vars_csv} for {alias_alt}",
                 f"write a go program to input {vars_and}, compute {alias_primary}, and output the result",
-                f"input {vars_and}, run {spec.op_key} math function, and print output in main",
             ]
-            # Extra prompt with another alias if available
+            # Extra structured copy with alias when available
             if len(spec.aliases) > 1:
                 other_alias = spec.aliases[(var_idx + 1) % len(spec.aliases)]
-                prompts.append(f"go main program: input {vars_csv}, calculate {other_alias}, output result")
+                prompts.append(f"write a go program to input {vars_and}, calculate {other_alias}, and print output")
 
             for p in prompts:
                 train_recs.append(format_record(p, code, {
