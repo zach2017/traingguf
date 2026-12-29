@@ -1,0 +1,11 @@
+# Loads the fine-tuned arnir0/Tiny-LLM Go code generator exported to GGUF.
+# After retraining and re-exporting, run `ollama create tiny-llm-go -f Modelfile`.
+FROM ./tiny-llm-go.gguf
+
+TEMPLATE """### Prompt: {{ .Prompt }}
+### Code:
+"""
+
+PARAMETER temperature 0
+PARAMETER num_predict 320
+PARAMETER stop "</s>"
