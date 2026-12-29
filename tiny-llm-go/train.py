@@ -2,10 +2,11 @@
 """Fine-tune arnir0/Tiny-LLM on verified Go input, math, output functions and
 complete `package main` Go programs.
 
-Because arnir0/Tiny-LLM is a 1-layer Llama model (12.99M parameters), we apply
-prompt-masked cross-entropy with higher weight on `func main()` variable-binding
-tokens and end-of-sequence stopping tokens while keeping standard HuggingFace
-Llama weights (100% compatible with PyTorch, llama.cpp GGUF, and Ollama).
+Uses valid-token-only `lm_head` projection (avoiding huge padded/masked
+32,000-vocab logit tensors) and higher loss weight on `func main()` variable-
+binding tokens and EOS stopping tokens, while producing 100% standard
+HuggingFace LlamaForCausalLM weights compatible with PyTorch, llama.cpp GGUF,
+and Ollama.
 """
 
 from __future__ import annotations
@@ -41,8 +42,8 @@ def load_tokenized_dataset(
     jsonl_path: Path,
     tokenizer,
     max_length: int = 512,
-    main_weight: float = 3.0,
-    eos_weight: float = 4.0,
+    main_weight: float = 3.5,
+    eos_weight: float = 5.0,
 ) -> List[Tuple[List[int], List[int], List[float], List[bool]]]:
     """Load JSONL examples and return (input_ids, labels, weights, is_focus_mask)."""
     eos_id = tokenizer.eos_token_id
@@ -62,16 +63,16 @@ def load_tokenized_dataset(
                 full_ids = full_ids[:max_length]
             prompt_len = min(len(prompt_ids), len(full_ids))
 
-            # Identify focus span: func main() { ... } in complete programs, or the whole
-            # function signature + stop token in standalone functions.
-            focus_end = prompt_len
-            if "func main() {" in code_text:
-                idx_main_end = code_text.find("\n}\n")
+            focus_end = len(full_ids)
+            main_start = code_text.find("func main() {")
+            if main_start != -1:
+                idx_main_end = code_text.find("\n}\n", main_start)
                 if idx_main_end != -1:
                     prefix_through_main = prompt_text + code_text[: idx_main_end + 3]
-                    focus_end = min(len(tokenizer.encode(prefix_through_main, add_special_tokens=True)), len(full_ids))
-            else:
-                focus_end = len(full_ids)
+                    focus_end = min(
+                        len(tokenizer.encode(prefix_through_main, add_special_tokens=True)),
+                        len(full_ids),
+                    )
 
             labels = [-100] * prompt_len + full_ids[prompt_len:]
             weights = [0.0] * len(full_ids)
@@ -138,25 +139,31 @@ def collate_batch(
     )
 
 
-def compute_weighted_loss(
-    logits: torch.Tensor,
+def forward_valid_weighted_loss(
+    model,
+    input_ids: torch.Tensor,
+    attention_mask: torch.Tensor,
     labels: torch.Tensor,
     weights: torch.Tensor,
 ) -> torch.Tensor:
-    shift_logits = logits[:, :-1, :].contiguous()
-    shift_labels = labels[:, 1:].contiguous()
-    shift_weights = weights[:, 1:].contiguous()
+    """Compute exact weighted cross-entropy by running `lm_head` only on unmasked target tokens."""
+    hidden = model.model(
+        input_ids=input_ids,
+        attention_mask=attention_mask,
+        use_cache=False,
+    ).last_hidden_state[:, :-1, :]
 
-    per_tok = F.cross_entropy(
-        shift_logits.view(-1, shift_logits.size(-1)),
-        shift_labels.view(-1),
-        ignore_index=-100,
-        reduction="none",
-    ).view_as(shift_labels)
+    shift_labels = labels[:, 1:]
+    shift_weights = weights[:, 1:]
+    mask = shift_labels != -100
 
-    valid = (shift_labels != -100).float()
-    w = shift_weights * valid
-    return (per_tok * w).sum() / w.sum().clamp_min(1.0)
+    valid_hidden = hidden[mask]
+    valid_labels = shift_labels[mask]
+    valid_weights = shift_weights[mask]
+
+    logits = model.lm_head(valid_hidden)
+    per_tok = F.cross_entropy(logits, valid_labels, reduction="none")
+    return (per_tok * valid_weights).sum() / valid_weights.sum().clamp_min(1.0)
 
 
 @torch.no_grad()
@@ -178,31 +185,32 @@ def evaluate_metrics(
 
     for batch in batches:
         input_ids, attention_mask, labels, _, focus_mask = collate_batch(batch, pad_id, device)
-        out = model(input_ids=input_ids, attention_mask=attention_mask)
-        shift_logits = out.logits[:, :-1, :]
+        hidden = model.model(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            use_cache=False,
+        ).last_hidden_state[:, :-1, :]
         shift_labels = labels[:, 1:]
         shift_focus = focus_mask[:, 1:]
-
-        per_tok = F.cross_entropy(
-            shift_logits.reshape(-1, shift_logits.size(-1)),
-            shift_labels.reshape(-1),
-            ignore_index=-100,
-            reduction="none",
-        ).view_as(shift_labels)
-
         mask = shift_labels != -100
         n_tok = int(mask.sum().item())
-        if n_tok > 0:
-            total_loss += float(per_tok[mask].sum().item())
-            preds = shift_logits.argmax(dim=-1)
-            correct_tokens += int(((preds == shift_labels) & mask).sum().item())
-            total_tokens += n_tok
+        if n_tok == 0:
+            continue
 
-            fmask = mask & shift_focus
-            nf = int(fmask.sum().item())
-            if nf > 0:
-                focus_correct += int(((preds == shift_labels) & fmask).sum().item())
-                focus_tokens += nf
+        valid_logits = model.lm_head(hidden[mask])
+        valid_labels = shift_labels[mask]
+        valid_focus = shift_focus[mask]
+
+        per_tok = F.cross_entropy(valid_logits, valid_labels, reduction="none")
+        total_loss += float(per_tok.sum().item())
+        preds = valid_logits.argmax(dim=-1)
+        correct_tokens += int((preds == valid_labels).sum().item())
+        total_tokens += n_tok
+
+        nf = int(valid_focus.sum().item())
+        if nf > 0:
+            focus_correct += int(((preds == valid_labels) & valid_focus).sum().item())
+            focus_tokens += nf
 
     model.train()
     return (
@@ -218,12 +226,13 @@ def main() -> None:
     parser.add_argument("--train-file", type=str, default=str(ROOT / "data" / "train.jsonl"))
     parser.add_argument("--val-file", type=str, default=str(ROOT / "data" / "val.jsonl"))
     parser.add_argument("--output-dir", type=str, default=str(ROOT / "models" / "finetuned"))
-    parser.add_argument("--epochs", type=int, default=16)
-    parser.add_argument("--batch-size", type=int, default=24)
+    parser.add_argument("--epochs", type=int, default=18)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--grad-accum", type=int, default=2)
     parser.add_argument("--lr", type=float, default=5e-3)
     parser.add_argument("--min-lr", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--warmup-ratio", type=float, default=0.06)
+    parser.add_argument("--warmup-ratio", type=float, default=0.05)
     parser.add_argument("--main-weight", type=float, default=3.5)
     parser.add_argument("--eos-weight", type=float, default=5.0)
     parser.add_argument("--max-length", type=int, default=512)
@@ -241,7 +250,12 @@ def main() -> None:
 
     base_path = Path(args.base_model)
     model_source = str(base_path) if base_path.exists() else "arnir0/Tiny-LLM"
-    print(f"Loading base model from: {model_source} (device={device}, threads={torch.get_num_threads()})")
+    print(
+        f"Loading base model from: {model_source} "
+        f"(device={device}, threads={torch.get_num_threads()}, "
+        f"bs={args.batch_size}x{args.grad_accum}={args.batch_size*args.grad_accum})",
+        flush=True,
+    )
 
     tokenizer = AutoTokenizer.from_pretrained(model_source)
     if tokenizer.pad_token_id is None:
@@ -252,7 +266,7 @@ def main() -> None:
     model.train()
 
     n_params = sum(p.numel() for p in model.parameters())
-    print(f"Model parameters: {n_params:,} (all trainable, full fine-tuning)")
+    print(f"Model parameters: {n_params:,} (all trainable, full fine-tuning)", flush=True)
 
     train_examples = load_tokenized_dataset(
         Path(args.train_file), tokenizer, args.max_length, args.main_weight, args.eos_weight
@@ -260,9 +274,10 @@ def main() -> None:
     val_examples = load_tokenized_dataset(
         Path(args.val_file), tokenizer, args.max_length, args.main_weight, args.eos_weight
     )
-    print(f"Loaded {len(train_examples)} train examples, {len(val_examples)} val examples")
+    print(f"Loaded {len(train_examples)} train examples, {len(val_examples)} val examples", flush=True)
 
-    steps_per_epoch = math.ceil(len(train_examples) / args.batch_size)
+    micro_per_epoch = math.ceil(len(train_examples) / args.batch_size)
+    steps_per_epoch = math.ceil(micro_per_epoch / args.grad_accum)
     total_steps = steps_per_epoch * args.epochs
     warmup_steps = max(1, int(total_steps * args.warmup_ratio))
 
@@ -316,26 +331,27 @@ def main() -> None:
         batches = make_length_grouped_batches(train_examples, args.batch_size, rng, shuffle=True)
         ep_loss_sum = 0.0
         ep_batches = 0
+        optimizer.zero_grad(set_to_none=True)
 
-        for batch in batches:
-            lr = get_lr(global_step)
-            for pg in optimizer.param_groups:
-                pg["lr"] = lr
-
+        for b_idx, batch in enumerate(batches):
             input_ids, attention_mask, labels, weights, _ = collate_batch(
                 batch, tokenizer.pad_token_id, device
             )
-            out = model(input_ids=input_ids, attention_mask=attention_mask)
-            loss = compute_weighted_loss(out.logits, labels, weights)
-
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            optimizer.step()
-            optimizer.zero_grad(set_to_none=True)
+            loss = forward_valid_weighted_loss(model, input_ids, attention_mask, labels, weights)
+            (loss / args.grad_accum).backward()
 
             ep_loss_sum += float(loss.item())
             ep_batches += 1
-            global_step += 1
+
+            is_step = ((b_idx + 1) % args.grad_accum == 0) or (b_idx + 1 == len(batches))
+            if is_step:
+                lr = get_lr(global_step)
+                for pg in optimizer.param_groups:
+                    pg["lr"] = lr
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                optimizer.step()
+                optimizer.zero_grad(set_to_none=True)
+                global_step += 1
 
         train_loss = ep_loss_sum / max(ep_batches, 1)
         val_loss, val_acc, focus_acc = evaluate_metrics(
@@ -344,7 +360,6 @@ def main() -> None:
         ep_dt = time.time() - ep_t0
         cur_lr = optimizer.param_groups[0]["lr"]
 
-        # Select best checkpoint by combined focus accuracy & val loss
         score = focus_acc * 0.7 + val_acc * 0.3 - 0.05 * val_loss
         marker = ""
         if score > best_score:
@@ -384,6 +399,7 @@ def main() -> None:
         "val_examples": len(val_examples),
         "epochs": args.epochs,
         "batch_size": args.batch_size,
+        "grad_accum": args.grad_accum,
         "lr": args.lr,
         "initial_val_loss": round(init_val_loss, 5),
         "initial_val_token_acc": round(init_val_acc, 5),
